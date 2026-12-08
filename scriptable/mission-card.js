@@ -4,7 +4,7 @@
 
 // widget-share — "mission card" widget prototype (Scriptable)
 //
-// Shows a game-style "mission" card on the home screen and lock screen.
+// Shows a game-style "mission" card on the home screen.
 // Messages are hard-coded for now; later this will fetch the latest
 // message for your group from the backend instead.
 //
@@ -55,16 +55,7 @@ const msg = MESSAGES[Number.isInteger(param) && MESSAGES[param] ? param : 0];
 const family = config.widgetFamily || "medium"; // undefined when run in the app
 
 // ---------- Build ----------
-let widget;
-if (family === "accessoryRectangular") {
-  widget = buildRectangular(msg);
-} else if (family === "accessoryInline") {
-  widget = buildInline(msg);
-} else if (family === "accessoryCircular") {
-  widget = buildCircular(msg);
-} else {
-  widget = await buildCard(msg, family);
-}
+const widget = await buildCard(msg, family);
 
 widget.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000); // a hint only; iOS decides
 
@@ -142,46 +133,6 @@ async function buildCard(m, fam) {
   body.minimumScaleFactor = 0.8;
 
   w.addSpacer(); // keep content pinned to the top
-  return w;
-}
-
-// Lock screen: rectangular (monochrome, ~3 lines)
-function buildRectangular(m) {
-  const w = new ListWidget();
-  w.setPadding(0, 0, 0, 0);
-
-  const t = w.addText(m.title.toUpperCase());
-  t.font = new Font(TITLE_FONT, 15);
-  t.lineLimit = 1;
-  t.minimumScaleFactor = 0.7;
-
-  const s = w.addText(`${HEART} ${m.name} ${m.tagline}`);
-  s.font = Font.semiboldSystemFont(12);
-  s.lineLimit = 1;
-  s.minimumScaleFactor = 0.8;
-
-  const b = w.addText(m.body);
-  b.font = Font.systemFont(12);
-  b.lineLimit = 1;
-  b.textOpacity = 0.85;
-
-  return w;
-}
-
-// Lock screen: inline (single line above the clock)
-function buildInline(m) {
-  const w = new ListWidget();
-  w.addText(`${HEART} ${m.title}`);
-  return w;
-}
-
-// Lock screen: circular
-function buildCircular(m) {
-  const w = new ListWidget();
-  w.addAccessoryWidgetBackground = true;
-  const t = w.addText(HEART);
-  t.font = Font.boldSystemFont(24);
-  t.centerAlignText();
   return w;
 }
 
