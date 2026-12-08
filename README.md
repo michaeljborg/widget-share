@@ -87,6 +87,10 @@ The sidebar has controls for the sender, title, description, colour scheme and p
 
 The layout is close to iOS but not identical, so check final tweaks on a real phone.
 
+## Testing on a phone without a server
+
+`scriptable/widget-share-test.js` runs the real widget and send form on your iPhone with a pretend server that keeps the latest mission on the phone. Paste it into Scriptable as `widget-share-test`, add a Medium widget that uses it, and tap the widget to send. Each run downloads the current `mission-card` and `send-mission` from this repo on GitHub, so push changes before testing them. Running the script in Scriptable shows a menu with **Send form**, **Preview widget** and **Reset test mission**.
+
 ## Local development
 
 ```sh

@@ -547,7 +547,7 @@ export function createRuntime(opts) {
     }
     async loadString() {
       const r = await this._send();
-      return JSON.stringify(r.json);
+      return r.text ?? JSON.stringify(r.json);
     }
     async load() {
       const r = await this._send();
