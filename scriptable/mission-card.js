@@ -10,6 +10,11 @@
 //
 // Widget parameter (long-press widget → Edit Widget → Parameter):
 //   a number picks which sample message to show (0, 1, 2 …). Default 0.
+//
+// Avatar: put an image named like the message's `avatar` field
+// (e.g. "avatar-lucia.jpg") in the Scriptable folder in iCloud Drive,
+// or set `avatar` to an https:// URL. If neither works, a pink square
+// with the person's initial is drawn instead.
 
 // ---------- Data (same shape the backend will return later) ----------
 const MESSAGES = [
@@ -99,7 +104,7 @@ async function buildCard(m, fam) {
   head.centerAlignContent();
   if (!small) {
     const avatarSize = large ? 48 : 36;
-    const img = head.addImage(initialAvatar(m.name));
+    const img = head.addImage(await loadAvatar(m));
     img.imageSize = new Size(avatarSize, avatarSize);
     img.cornerRadius = 4;
     img.borderColor = PINK;
@@ -180,7 +185,38 @@ function buildCircular(m) {
   return w;
 }
 
-// ---------- Avatar ----------
+// ---------- Avatar loading ----------
+async function loadAvatar(m) {
+  const src = (m.avatar || "").trim();
+  if (src.startsWith("http")) {
+    try {
+      return await new Request(src).loadImage();
+    } catch (e) {}
+  } else if (src) {
+    const img = await readLocalImage(src);
+    if (img) return img;
+  }
+  return initialAvatar(m.name);
+}
+
+async function readLocalImage(fileName) {
+  const managers = [];
+  try { managers.push(FileManager.iCloud()); } catch (e) {}
+  managers.push(FileManager.local());
+  for (const fm of managers) {
+    try {
+      const path = fm.joinPath(fm.documentsDirectory(), fileName);
+      if (!fm.fileExists(path)) continue;
+      if (fm.isFileStoredIniCloud(path) && !fm.isFileDownloaded(path)) {
+        await fm.downloadFileFromiCloud(path);
+      }
+      const img = fm.readImage(path);
+      if (img) return img;
+    } catch (e) {}
+  }
+  return null;
+}
+
 function initialAvatar(name) {
   const size = 96;
   const ctx = new DrawContext();
