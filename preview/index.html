@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>widget-share · UI preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px -apple-system, system-ui, sans-serif; background: #0e1020; color: #e8eaf6;
+         display: grid; grid-template-columns: 290px 1fr; min-height: 100vh; }
+  aside { background: #161936; padding: 18px; border-right: 1px solid #262a52; overflow-y: auto; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  .live { font-size: 12px; color: #8a90c0; margin-bottom: 16px; }
+  .live b { color: #4cd98a; }
+  label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #8a90c0; margin: 14px 0 5px; }
+  input[type=text], textarea, select { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #2d3263;
+         background: #0e1020; color: #fff; font: inherit; }
+  textarea { height: 70px; resize: vertical; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row label { margin: 0; text-transform: none; font-size: 14px; color: #e8eaf6; letter-spacing: 0; display: flex; gap: 6px; align-items: center; }
+  .count { float: right; text-transform: none; }
+  button { padding: 7px 12px; border-radius: 8px; border: 1px solid #2d3263; background: #222652; color: #fff; font: inherit; cursor: pointer; }
+  button:hover { background: #2c3170; }
+  .avatar-row { display: flex; gap: 10px; align-items: center; }
+  .avatar-row img { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; background: #222652; }
+  #log { margin-top: 18px; font: 11px ui-monospace, Menlo, monospace; color: #8a90c0; white-space: pre-wrap;
+         max-height: 220px; overflow-y: auto; background: #0e1020; border-radius: 8px; padding: 8px; }
+  main { padding: 24px; display: flex; gap: 32px; align-items: flex-start; flex-wrap: wrap; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: #8a90c0; margin: 0 0 10px; font-weight: 600; }
+  .screen { background: radial-gradient(circle at 20% 10%, #5a3d8a, transparent 60%),
+                        radial-gradient(circle at 90% 80%, #1f6f8b, transparent 55%), #1a1530;
+            border-radius: 28px; padding: 22px; transform-origin: top left; }
+  .grid { display: grid; grid-template-columns: 158px 158px; gap: 22px; width: 338px; }
+  .slot { position: relative; }
+  .slot.medium, .slot.large { grid-column: span 2; }
+  .slot .sc-widget { border-radius: 22px; box-shadow: 0 6px 24px rgba(0,0,0,.35); cursor: pointer; }
+  .slot .name { text-align: center; font-size: 11px; color: rgba(255,255,255,.75); margin-top: 6px; }
+  .error { width: 100%; height: 100%; border-radius: 22px; background: #3a1020; color: #ffb3c1; padding: 12px;
+           font: 11px ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow: auto; }
+  .phone { width: 393px; height: 760px; border-radius: 40px; border: 10px solid #000; background: #000; overflow: hidden;
+           position: relative; transform-origin: top left; }
+  .phone iframe { width: 100%; height: 100%; border: 0; background: #0b0e1f; }
+  .phone .sheet-bar { position: absolute; top: 0; left: 0; right: 0; height: 30px; display: flex; justify-content: flex-end;
+           padding: 6px 10px; z-index: 1; pointer-events: none; }
+  .phone .sheet-bar button { pointer-events: auto; font-size: 12px; padding: 3px 10px; background: rgba(255,255,255,.12); border: 0; }
+  .toast { position: fixed; bottom: 18px; right: 18px; background: #222652; padding: 10px 14px; border-radius: 10px;
+           opacity: 0; transition: opacity .2s; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>widget-share preview</h1>
+  <div class="live" id="live">Connecting…</div>
+
+  <label>Showing</label>
+  <select id="mode">
+    <option value="mission">A mission</option>
+    <option value="empty">No missions yet</option>
+    <option value="demo">Not set up (demo)</option>
+    <option value="offline">Offline (last mission)</option>
+    <option value="down">Server unreachable</option>
+    <option value="rejected">Token rejected</option>
+  </select>
+
+  <label>Sender name</label>
+  <input type="text" id="name">
+
+  <label>Title <span class="count" id="cTitle"></span></label>
+  <input type="text" id="title">
+
+  <label>Description <span class="count" id="cDesc"></span></label>
+  <textarea id="description"></textarea>
+
+  <label>Colour scheme</label>
+  <div class="row">
+    <label><input type="radio" name="scheme" value="pink"> Pink</label>
+    <label><input type="radio" name="scheme" value="blue"> Blue</label>
+  </div>
+
+  <label>Picture</label>
+  <div class="avatar-row">
+    <img id="avatarPreview" alt="">
+    <input type="file" id="avatarFile" accept="image/*" hidden>
+    <button id="avatarPick">Choose…</button>
+    <button id="avatarClear">Clear</button>
+  </div>
+
+  <label>Zoom</label>
+  <input type="range" id="zoom" min="1" max="2.5" step="0.25">
+
+  <div class="row" style="margin-top:16px">
+    <button id="reset">Reset sample</button>
+    <button id="restartCompose">Restart form</button>
+  </div>
+
+  <div id="log"></div>
+</aside>
+
+<main>
+  <section class="panel">
+    <h2>Home screen widgets (actual iPhone point sizes)</h2>
+    <div id="zoomWidgets">
+      <div class="screen">
+        <div class="grid">
+          <div class="slot small" data-family="small"></div>
+          <div></div>
+          <div class="slot medium" data-family="medium"></div>
+          <div class="slot large" data-family="large"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Compose form (send-mission)</h2>
+    <div id="zoomPhone">
+      <div class="phone">
+        <div class="sheet-bar"><button id="closeSheet">Swipe down ✕</button></div>
+        <iframe id="composeFrame" title="send-mission form"></iframe>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script type="module" src="/preview/app.js"></script>
+</body>
+</html>

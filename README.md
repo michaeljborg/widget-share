@@ -72,6 +72,18 @@ Tapping the widget opens `send-mission`. To change the URL or token later, choos
 2. Fill in the title (up to 30 characters) and description (up to 120), and choose pink or blue.
 3. Tap **Send mission**. Both widgets show it at their next refresh.
 
+## UI preview (no phone needed)
+
+```sh
+npm run preview   # open http://localhost:4321
+```
+
+This page runs the real `scriptable/mission-card.js` and `scriptable/send-mission.js` in the browser, using a stand-in for Scriptable. It shows the widget at iPhone small, medium and large sizes next to the compose form. Saving either script updates the page straight away.
+
+The sidebar has controls for the sender, title, description, colour scheme and picture, and for states such as "no missions yet" or "offline". Sending from the form updates the widgets. The preview doesn't need the API or a database.
+
+The layout is close to iOS but not identical, so check final tweaks on a real phone.
+
 ## Local development
 
 ```sh
