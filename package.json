@@ -10,7 +10,7 @@
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.js",
     "user:create": "node --env-file-if-exists=.env scripts/create-user.js",
     "dev": "node --env-file-if-exists=.env scripts/dev-server.js",
-    "test": "node --test test/",
+    "test": "node --test \"test/*.test.js\"",
     "preview": "node preview/server.js"
   },
   "dependencies": {
