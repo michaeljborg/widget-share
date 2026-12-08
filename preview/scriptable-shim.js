@@ -62,7 +62,8 @@ function localFace(postscriptName) {
   if (!loadedFaces.has(postscriptName)) {
     loadedFaces.add(postscriptName);
     const style = document.createElement("style");
-    style.textContent = `@font-face { font-family: "${family}"; src: local("${postscriptName}"); }`;
+    // Weight/stretch ranges stop the browser from faking bold on top.
+    style.textContent = `@font-face { font-family: "${family}"; src: local("${postscriptName}"); font-weight: 1 1000; font-stretch: 50% 200%; }`;
     document.head.appendChild(style);
   }
   return family;
@@ -433,6 +434,7 @@ function renderText(t, fitList) {
     fontWeight: String(p.weight),
     fontStretch: p.stretch,
     fontSize: `${size}px`,
+    fontSynthesis: "none",
     lineHeight: "1.2",
     color: t.textColor ? t.textColor.css : "inherit",
     opacity: String(t.textOpacity),
