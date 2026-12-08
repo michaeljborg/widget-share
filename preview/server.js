@@ -3,7 +3,7 @@
 import { watch } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { extname, join, normalize } from "node:path";
+import { extname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -21,7 +21,8 @@ createServer(async (req, res) => {
     req.on("close", () => clients.delete(res));
     return;
   }
-  const path = url.pathname === "/" ? "preview/index.html" : normalize(url.pathname).replace(/^\/+/, "");
+  // URL paths always use "/", so normalize them the POSIX way on every OS.
+  const path = url.pathname === "/" ? "preview/index.html" : posix.normalize(url.pathname).replace(/^\/+/, "");
   if (!served.some((dir) => path.startsWith(dir + "/"))) {
     res.writeHead(404).end("Not found");
     return;
