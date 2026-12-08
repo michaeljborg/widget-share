@@ -1,0 +1,40 @@
+# widget-share: notes for Claude
+
+Read README.md first: it covers what this is, the setup steps and the commands. This file adds the decisions, conventions and status that aren't obvious from the code.
+
+## What it is
+
+Two friends (Jordan and Riley) send each other "mission card" messages that show on both iPhones' home-screen widgets. There's no Apple developer account and no App Store app: the widget and the send form run in the free Scriptable app, and the backend is Vercel functions with Neon Postgres.
+
+## Status
+
+- Done: API, database schema, setup scripts, widget, send form, browser preview and the no-server phone test script. The UI has been approved and checked on a real iPhone.
+- Next: the backend isn't deployed yet. Jordan will create the Neon database and the Vercel project and follow the README's Setup section: `npm run db:migrate`, `npm run user:create` for each person, import the repo into Vercel with `DATABASE_URL`, then set up the scripts on both iPhones.
+
+## Decisions (don't undo without asking)
+
+- **Medium widget only.** The lock-screen layouts and the small and large sizes were removed on purpose. Other sizes show a "use a medium widget" hint.
+- **Card design.** The card is solid (no fake transparency) and dark navy `#01142D`, with the map picture under an 80% navy shade. The accent bar sits 3pt from the edge, is 4pt thick, and its ends taper along the 22pt corners. The picture is square with a 2pt frame in the theme colour, and a darker shade fills behind transparent pictures. The title is DIN Condensed Bold, the tagline Avenir Next Medium and the description Avenir Next Regular. The theme is pink `#F947AE` or blue `#4CB4FF`.
+- **Text.** The tagline is always "+♥ <sender's name> will appreciate this". Names are set with `npm run user:create`. The title is up to 20 characters and the description up to 80, enforced in the form, the API and the schema.
+- **Background picture.** `public/background.jpg` is the only background. Jordan generated it himself, so it can live in the repo. Each phone downloads it once from the server (`/background.jpg`). To replace it, change the picture and bump the `v1` in `BACKGROUND_SAVED` in both scripts.
+- **Pictures.** Pictures are picked inside the send form. Each phone keeps its last 5, and only a changed picture is uploaded. They're saved as 180px PNGs so transparency is kept.
+- **Form.** The send form's preview card must match the widget exactly, including the bar shape.
+
+## Working on the UI
+
+- Use the browser preview: `npm run preview`, then open http://localhost:4321. It reloads as you save.
+- To test on a phone without a server, use `scriptable/widget-share-test.js`. It runs the scripts from GitHub `main`, so push first.
+- Pitfalls:
+  - Scriptable runs the script top to bottom, so constants must be defined above the main code that uses them. Otherwise you get "Cannot access X before initialization".
+  - DIN Condensed capitals sit in the top 71% of their line box. Pad the top by 0.29 × the font size to centre them.
+
+## Conventions
+
+- **Commits:**
+  - Use moderate, logical commits: not one huge commit, and not one per tweak. Messages follow the `type(scope): summary` style.
+  - While iterating on the design, don't commit each tweak. Make one commit when Jordan approves, and only commit or push when asked.
+  - Never add Claude attribution, such as Co-Authored-By lines or "Generated with Claude", to commits or pull requests.
+- **The repo is public.**
+  - Never commit `.env`, connection strings, tokens, real messages or personal photos. `DATABASE_URL` belongs only in Vercel's environment variables or a local `.env`.
+  - The API tests drop tables, so never point `TEST_DATABASE_URL` at a real database.
+- **Tests:** run `npm test`, which only runs the `test/` folder. The API tests run against a throwaway Docker Postgres; see the README.

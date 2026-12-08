@@ -21,10 +21,11 @@ No Apple developer account is needed.
 ```
 api/          Vercel functions: GET /api/latest, POST /api/send
 lib/          Shared server code (database, auth, validation)
-public/       Static files served by Vercel (the default background picture)
+public/       Static files served by Vercel (the card's background picture)
 db/schema.sql Tables: users, friend_groups, group_members, missions
 scripts/      Setup commands and a local dev server
-scriptable/   The two scripts that go on each iPhone
+scriptable/   mission-card.js and send-mission.js (go on each iPhone),
+              widget-share-test.js (try the UI on a phone without a server)
 test/         Tests (npm test)
 ```
 
@@ -34,7 +35,7 @@ test/         Tests (npm test)
 
 1. Create a new Neon project (or a separate database) just for this app.
 2. Copy its **pooled** connection string. The host contains `-pooler`.
-3. Create the tables from this repo:
+3. Create the tables from this repo (needs Node 22 or later):
    ```sh
    cp .env.example .env        # then paste the connection string into .env
    npm install
@@ -57,6 +58,7 @@ Names are set here and show in "+♥ <name> will appreciate this". Both people g
 1. Import this GitHub repo as a new Vercel project. No build settings are needed.
 2. Add the environment variable `DATABASE_URL` with the same pooled Neon connection string.
 3. Deploy, and note the URL (e.g. `https://widget-share.vercel.app`).
+4. Check it: opening `https://<your-app>/background.jpg` in a browser should show the map picture.
 
 ### 4. Each iPhone
 
@@ -68,6 +70,8 @@ Names are set here and show in "+♥ <name> will appreciate this". Both people g
 The card's background picture (`public/background.jpg`) is downloaded from your server the first time and kept on the phone.
 
 Tapping the widget opens `send-mission`. To change the URL or token later, tap **Connection settings** at the bottom of the form.
+
+If you added the `widget-share-test` script and widget while trying things out, you can delete them now.
 
 ## Sending a mission
 
