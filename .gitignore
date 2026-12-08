@@ -4,6 +4,3 @@ node_modules/
 .env.*
 !.env.example
 .vercel/
-
-# Local-only preview files (e.g. a background picture you don't own)
-preview/local/

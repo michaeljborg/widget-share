@@ -21,6 +21,7 @@ No Apple developer account is needed.
 ```
 api/          Vercel functions: GET /api/latest, POST /api/send
 lib/          Shared server code (database, auth, validation)
+public/       Static files served by Vercel (the default background picture)
 db/schema.sql Tables: users, friend_groups, group_members, missions
 scripts/      Setup commands and a local dev server
 scriptable/   The two scripts that go on each iPhone
@@ -63,7 +64,8 @@ Names are set here and show in "+♥ <name> will appreciate this". Both people g
 2. Create two scripts named exactly `mission-card` and `send-mission`, and paste in the matching files from `scriptable/`.
 3. Run `send-mission` once, then enter the Vercel URL and your token.
 4. Add a **Medium** Scriptable widget to the home screen (the only size the card is built for). Long-press it → **Edit Widget** → Script: `mission-card`.
-5. Optional: add a background picture. Save it as `widget-share-background.jpg` (or `.png`) in the **Scriptable** folder in iCloud Drive (Files app → iCloud Drive → Scriptable). The card shows it faintly under the dark navy. Without it, the card is plain navy. The picture isn't part of this repo, so each phone needs its own copy.
+
+The card's background picture (`public/background.jpg`) is downloaded from your server the first time and kept on the phone.
 
 Tapping the widget opens `send-mission`. To change the URL or token later, tap **Connection settings** at the bottom of the form.
 
@@ -82,8 +84,6 @@ npm run preview   # open http://localhost:4321
 This page runs the real `scriptable/mission-card.js` and `scriptable/send-mission.js` in the browser, using a stand-in for Scriptable. It shows the medium widget at actual iPhone size next to the compose form. Saving either script updates the page straight away.
 
 The sidebar has controls for the sender, title, description, colour scheme and picture, and for states such as "no missions yet" or "offline". Sending from the form updates the widgets. The preview doesn't need the API or a database.
-
-To preview a background picture, put it at `preview/local/background.png` (or `.jpg`). That folder is ignored by git.
 
 The layout is close to iOS but not identical, so check final tweaks on a real phone.
 

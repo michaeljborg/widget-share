@@ -554,7 +554,9 @@ export function createRuntime(opts) {
       return Data.fromString(JSON.stringify(r.json));
     }
     async loadImage() {
-      throw new Error("loadImage is not supported in the preview");
+      const r = await this._send();
+      if (!r.image) throw new Error("Not an image");
+      return r.image;
     }
     async _send() {
       const path = new URL(this.url).pathname;
@@ -607,6 +609,7 @@ export function createRuntime(opts) {
     }
   }
 
+  const dates = new Map(); // when each file was last written
   const fm = {
     cacheDirectory: () => "/cache",
     documentsDirectory: () => "/documents",
@@ -614,7 +617,9 @@ export function createRuntime(opts) {
     joinPath: (a, b) => `${a}/${b}`,
     fileExists: (p) => files.has(p),
     readString: (p) => files.get(p) ?? null,
-    writeString: (p, s) => files.set(p, s),
+    writeString: (p, s) => { dates.set(p, new Date()); files.set(p, s); },
+    writeImage: (p, img) => { dates.set(p, new Date()); files.set(p, img); },
+    modificationDate: (p) => dates.get(p) || new Date(0),
     remove: (p) => files.delete(p),
     readImage: (p) => (files.get(p) instanceof ScriptableImage ? files.get(p) : null),
     isFileStoredIniCloud: () => false,

@@ -32,10 +32,11 @@ const BODY_FONT = "AvenirNext-Regular";
 const SZ = { pad: 16, avatar: 38, title: 30, tag: 15, plus: 12, heart: 17, body: 16, gapHead: 12, gapTag: 8 };
 // Top bar: widget corner radius, navy gap from the edge, bar thickness (pt)
 const FRAME = { radius: 22, gap: 3, thickness: 4 };
-// Background picture, shown faintly under the navy: put it in Scriptable's
-// folder in iCloud Drive (or in Scriptable on the phone), named
-// widget-share-background.jpg or .png. Without it the card is plain navy.
-const BACKGROUND_FILES = ["widget-share-background.jpg", "widget-share-background.png"];
+// Background picture, shown faintly under the navy: public/background.jpg in
+// the repo, served by your server. Each phone downloads it once. If you
+// replace it, bump the version here and in send-mission so phones fetch it.
+const BACKGROUND_PATH = "/background.jpg";
+const BACKGROUND_SAVED = "widget-share-background-v1.jpg";
 const BACKGROUND_SHADE = 0.8; // how strongly the navy covers the picture (0-1)
 const HEART = "♥︎"; // ♥ forced to text style so it can be tinted
 
@@ -48,7 +49,7 @@ const DEMO = {
 
 // ---------- Main ----------
 const state = await loadState();
-const backgroundPicture = await loadBackgroundPicture();
+const backgroundPicture = await loadBackgroundPicture(Keychain.contains(KEY_API) ? Keychain.get(KEY_API) : null);
 const family = config.widgetFamily || "medium";
 const widget = family === "medium" ? buildCard(state) : buildSizeHint();
 widget.url = `scriptable:///run/${encodeURIComponent(COMPOSE_SCRIPT)}`;
@@ -240,24 +241,24 @@ function drawPicture(ctx, W, H) {
   ctx.fillRect(new Rect(0, 0, W, H));
 }
 
-// Finds the background picture in iCloud Drive or on the phone.
-async function loadBackgroundPicture() {
-  const managers = [];
+// The background picture, downloaded from the server once and kept on the
+// phone (also for offline use). Null until it has been downloaded.
+async function loadBackgroundPicture(apiBase) {
+  const fm = FileManager.local();
+  const saved = fm.joinPath(fm.documentsDirectory(), BACKGROUND_SAVED);
   try {
-    managers.push(FileManager.iCloud());
-  } catch (e) {} // iCloud Drive turned off
-  managers.push(FileManager.local());
-  for (const fm of managers) {
-    for (const name of BACKGROUND_FILES) {
-      const path = fm.joinPath(fm.documentsDirectory(), name);
-      if (!fm.fileExists(path)) continue;
-      try {
-        if (fm.isFileStoredIniCloud(path) && !fm.isFileDownloaded(path)) await fm.downloadFileFromiCloud(path);
-        const img = fm.readImage(path);
-        if (img) return img;
-      } catch (e) {}
+    if (fm.fileExists(saved)) return fm.readImage(saved);
+  } catch (e) {}
+  if (!apiBase) return null;
+  try {
+    const req = new Request(apiBase.replace(/\/+$/, "") + BACKGROUND_PATH);
+    req.timeoutInterval = 10;
+    const img = await req.loadImage();
+    if (req.response.statusCode === 200 && img) {
+      fm.writeImage(saved, img);
+      return img;
     }
-  }
+  } catch (e) {} // offline: try again next time
   return null;
 }
 

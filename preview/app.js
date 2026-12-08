@@ -16,7 +16,8 @@ const setFile = phoneFiles.set.bind(phoneFiles);
 phoneFiles.set = (k, v) => {
   setFile(k, v);
   try {
-    localStorage.setItem(FILES_KEY, JSON.stringify([...phoneFiles]));
+    // Only text files are kept; pictures (e.g. the background cache) aren't.
+    localStorage.setItem(FILES_KEY, JSON.stringify([...phoneFiles].filter(([, v]) => typeof v === "string")));
   } catch (e) {
     log(`⚠ couldn't save preview files: ${e.message}`);
   }
@@ -77,6 +78,9 @@ async function fakeApi(method, path, body, { online = false } = {}) {
   if (mode === "down" || mode === "offline") throw new Error("The network connection was lost.");
   if (mode === "rejected") return { status: 401, json: { error: "Invalid or missing token" } };
 
+  if (method === "GET" && path === "/background.jpg") {
+    return backgroundPicture ? { status: 200, image: backgroundPicture } : { status: 404, json: { error: "Not found" } };
+  }
   if (method === "GET" && path === "/api/latest") {
     return { status: 200, json: { me: me(), mission: mode === "empty" ? null : mission() } };
   }
@@ -112,33 +116,20 @@ function keychainFor(mode) {
   return k;
 }
 
-// A background picture for the "map" texture, if preview/local/ has one
-// (that folder is kept out of git).
+// The default background picture, served by the fake API at /background.jpg
+// like Vercel serves public/background.jpg.
 let backgroundPicture = null;
 async function loadBackgroundPicture() {
-  for (const name of ["background.png", "background.jpg"]) {
-    try {
-      const res = await fetch(`/preview/local/${name}`, { cache: "no-store" });
-      if (!res.ok) continue;
-      const blob = await res.blob();
-      const url = await new Promise((r) => {
-        const reader = new FileReader();
-        reader.onload = () => r(reader.result);
-        reader.readAsDataURL(blob);
-      });
-      backgroundPicture = { name, image: await ScriptableImage.load(url) };
-      return;
-    } catch (e) {}
+  try {
+    backgroundPicture = await ScriptableImage.load(`/public/background.jpg?${Date.now()}`);
+    if (!backgroundPicture.size.width) backgroundPicture = null;
+  } catch (e) {
+    backgroundPicture = null;
   }
-}
-
-function backgroundPath() {
-  return `/documents/widget-share-background.${backgroundPicture.name.split(".").pop()}`;
 }
 
 function filesFor(mode) {
   const files = new Map();
-  if (backgroundPicture) files.set(backgroundPath(), backgroundPicture.image);
   if (mode === "offline") {
     files.set("/cache/widget-share-latest.json", JSON.stringify({ me: me(), mission: mission() }));
   }
@@ -218,7 +209,7 @@ async function runCompose() {
 
   const runtime = createRuntime({
     keychain: keychainFor("mission"),
-    files: withBackground(phoneFiles),
+    files: phoneFiles,
     api: (m, p, b) => fakeApi(m, p, b, { online: true }),
     log: (l) => log(`[form] ${l}`),
     config: { runsInWidget: false, runsInApp: true, widgetFamily: null },
@@ -361,18 +352,6 @@ function pickPhotoFile() {
     input.oncancel = () => resolve(null);
     input.click();
   });
-}
-
-// The phone's saved files plus the background picture (which isn't saved
-// with them, as it's too big for the browser's storage).
-function withBackground(files) {
-  const extra = () => (backgroundPicture ? new Map([[backgroundPath(), backgroundPicture.image]]) : new Map());
-  return {
-    has: (p) => extra().has(p) || files.has(p),
-    get: (p) => (extra().has(p) ? extra().get(p) : files.get(p)),
-    set: (p, v) => files.set(p, v),
-    delete: (p) => files.delete(p),
-  };
 }
 
 function dataUrl(b64) {

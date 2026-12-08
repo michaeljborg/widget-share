@@ -21,7 +21,8 @@ const AVATAR_SIZE = 180; // px, square: 3x the widget's 38pt picture, with room 
 const RECENT_FILE = "widget-share-pictures.json"; // your last pictures, on this phone
 const RECENT_MAX = 5;
 // Same background picture and shade as mission-card
-const BACKGROUND_FILES = ["widget-share-background.jpg", "widget-share-background.png"];
+const BACKGROUND_PATH = "/background.jpg";
+const BACKGROUND_SAVED = "widget-share-background-v1.jpg";
 const BACKGROUND_SHADE = 0.8;
 
 // ---------- Main ----------
@@ -116,25 +117,31 @@ function withFirst(list, picture) {
 }
 
 // ---------- Background picture ----------
-// The widget's background picture (see mission-card), shrunk and returned
-// as base64 JPEG for the form's preview card. Null if there isn't one.
+// The widget's background picture (same as mission-card), shrunk and
+// returned as base64 JPEG for the form's preview card. Null if none.
 async function loadBackground() {
-  const managers = [];
+  const img = await loadBackgroundPicture(settings.apiBase);
+  return img ? shrinkJpeg(img, 800) : null;
+}
+
+// The background picture, downloaded from the server once and kept on the
+// phone (also for offline use). Null until it has been downloaded.
+async function loadBackgroundPicture(apiBase) {
+  const fm = FileManager.local();
+  const saved = fm.joinPath(fm.documentsDirectory(), BACKGROUND_SAVED);
   try {
-    managers.push(FileManager.iCloud());
-  } catch (e) {} // iCloud Drive turned off
-  managers.push(FileManager.local());
-  for (const fm of managers) {
-    for (const name of BACKGROUND_FILES) {
-      const path = fm.joinPath(fm.documentsDirectory(), name);
-      if (!fm.fileExists(path)) continue;
-      try {
-        if (fm.isFileStoredIniCloud(path) && !fm.isFileDownloaded(path)) await fm.downloadFileFromiCloud(path);
-        const img = fm.readImage(path);
-        if (img) return shrinkJpeg(img, 800);
-      } catch (e) {}
+    if (fm.fileExists(saved)) return fm.readImage(saved);
+  } catch (e) {}
+  if (!apiBase) return null;
+  try {
+    const req = new Request(apiBase.replace(/\/+$/, "") + BACKGROUND_PATH);
+    req.timeoutInterval = 10;
+    const img = await req.loadImage();
+    if (req.response.statusCode === 200 && img) {
+      fm.writeImage(saved, img);
+      return img;
     }
-  }
+  } catch (e) {} // offline: try again next time
   return null;
 }
 
