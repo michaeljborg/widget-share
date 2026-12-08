@@ -78,7 +78,7 @@ Tapping the widget opens `send-mission`. To change the URL or token later, choos
 npm run preview   # open http://localhost:4321
 ```
 
-This page runs the real `scriptable/mission-card.js` and `scriptable/send-mission.js` in the browser, using a stand-in for Scriptable. It shows the widget at iPhone small, medium and large sizes next to the compose form. Saving either script updates the page straight away.
+This page runs the real `scriptable/mission-card.js` and `scriptable/send-mission.js` in the browser, using a stand-in for Scriptable. It shows the widget at iPhone small and medium sizes next to the compose form. Saving either script updates the page straight away.
 
 The sidebar has controls for the sender, title, description, colour scheme and picture, and for states such as "no missions yet" or "offline". Sending from the form updates the widgets. The preview doesn't need the API or a database.
 

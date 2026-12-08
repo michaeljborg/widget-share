@@ -4,7 +4,6 @@ import { createRuntime, Font, renderWidget, runScript, ScriptableImage } from ".
 const SIZES = {
   small: { width: 158, height: 158 },
   medium: { width: 338, height: 158 },
-  large: { width: 338, height: 354 },
 };
 const LIMITS = { title: 30, description: 120 };
 const API_BASE = "https://preview.local";

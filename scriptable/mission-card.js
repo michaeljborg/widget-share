@@ -104,10 +104,9 @@ function readCache() {
   }
 }
 
-// Home screen card (small / medium / large)
+// Home screen card (small / medium)
 async function buildCard({ mission: m, notice, empty }, fam) {
   const small = fam === "small";
-  const large = fam === "large" || fam === "extraLarge";
   const accent = ACCENTS[m.scheme] || ACCENTS.pink;
 
   const w = new ListWidget();
@@ -131,7 +130,7 @@ async function buildCard({ mission: m, notice, empty }, fam) {
   const head = content.addStack();
   head.centerAlignContent();
   if (!small) {
-    const avatarSize = large ? 48 : 36;
+    const avatarSize = 36;
     const img = head.addImage(avatarImage(m.sender, accent));
     img.imageSize = new Size(avatarSize, avatarSize);
     img.cornerRadius = 4;
@@ -140,7 +139,7 @@ async function buildCard({ mission: m, notice, empty }, fam) {
     head.addSpacer(10);
   }
   const title = head.addText(m.title.toUpperCase());
-  title.font = new Font(TITLE_FONT, small ? 17 : large ? 28 : 22);
+  title.font = new Font(TITLE_FONT, small ? 17 : 22);
   title.textColor = WHITE;
   title.lineLimit = small ? 2 : 1;
   title.minimumScaleFactor = 0.6;
@@ -165,9 +164,9 @@ async function buildCard({ mission: m, notice, empty }, fam) {
 
   // Description
   const body = content.addText(m.description);
-  body.font = Font.systemFont(small ? 12 : large ? 16 : 14);
+  body.font = Font.systemFont(small ? 12 : 14);
   body.textColor = WHITE;
-  body.lineLimit = small ? 3 : large ? 6 : 2;
+  body.lineLimit = small ? 3 : 2;
   body.minimumScaleFactor = 0.8;
 
   if (notice) {
