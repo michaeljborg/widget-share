@@ -13,7 +13,7 @@ const KEY_TOKEN = "widget-share.token";
 const KEY_SCHEME = "widget-share.lastScheme";
 
 const LIMITS = { title: 30, description: 120 };
-const ACCENTS = { pink: "#E8457A", blue: "#4CB4FF" };
+const ACCENTS = { pink: "#F947AE", blue: "#4CB4FF" };
 const TAGLINE = "will appreciate this";
 const AVATAR_SIZE = 240; // px, square
 
@@ -180,48 +180,49 @@ function formHtml(initial) {
 <html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <style>
-  :root { --accent: #E8457A; --navy: #141833; }
+  :root { --accent: #F947AE; --navy: #01142D; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin: 0; padding: 20px 16px 40px; background: #0b0e1f; color: #fff;
-         font: 16px -apple-system, system-ui, sans-serif; }
-  h1 { font: 22px "HelveticaNeue-CondensedBlack", "Helvetica Neue", sans-serif;
-       letter-spacing: .5px; margin: 0 0 14px; }
-  .card { background: linear-gradient(#1b2147, var(--navy)); border-top: 3px solid var(--accent);
-          padding: 12px 14px 14px; border-radius: 4px; margin-bottom: 22px; }
-  .head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-  .avatar { width: 36px; height: 36px; border: 2px solid var(--accent); border-radius: 4px;
-            background: var(--accent) center/cover; display: grid; place-items: center;
-            font: 22px "HelveticaNeue-CondensedBlack", sans-serif; flex: none; }
-  .title { font: 22px "HelveticaNeue-CondensedBlack", "Helvetica Neue", sans-serif;
-           text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tag { margin-bottom: 4px; } .tag b { color: var(--accent); }
-  .desc { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  body { margin: 0; padding: 20px 16px 40px; background: #000B1C; color: #F8F6FA;
+         font: 500 16px "Avenir Next", -apple-system, system-ui, sans-serif; }
+  .din { font-family: "DIN Condensed", "DINCondensed-Bold", "Arial Narrow", sans-serif; font-weight: 700; }
+  h1 { font-size: 30px; letter-spacing: .5px; margin: 0 0 14px; line-height: 1; }
+  .card { background: var(--navy); border-top: 4px solid var(--accent); padding: 14px 16px 16px;
+          border-radius: 4px; margin-bottom: 22px; }
+  .head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .avatar { width: 38px; height: 38px; background: var(--accent) center/cover; display: grid;
+            place-items: center; font-size: 27px; line-height: 1; padding-top: 4px; flex: none; }
+  .title { font-size: 30px; line-height: 1; padding-top: 4px; text-transform: uppercase;
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag { display: flex; align-items: center; font-size: 15px; margin-bottom: 8px; }
+  .tag .plus { color: var(--accent); font: 600 12px -apple-system, system-ui, sans-serif; margin-right: 1px; }
+  .tag .heart { color: var(--accent); font-size: 17px; margin-right: 7px; }
+  .desc { font-weight: 600; font-size: 16px; display: -webkit-box; -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical; overflow: hidden; }
   .placeholder { opacity: .45; }
   label { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: .5px;
           opacity: .7; margin: 16px 0 6px; }
   .count { float: right; }
-  input, textarea { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #2b3160;
-                    background: #151a36; color: #fff; font: inherit; }
+  input, textarea { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #1E3156;
+                    background: #0A1B36; color: #F8F6FA; font: inherit; }
   textarea { height: 90px; resize: none; }
   input:focus, textarea:focus { outline: none; border-color: var(--accent); }
   .schemes { display: flex; gap: 10px; }
   .schemes button { flex: 1; padding: 12px; border-radius: 10px; border: 2px solid transparent;
-                    background: #151a36; color: #fff; font: inherit; }
+                    background: #0A1B36; color: #F8F6FA; font: inherit; }
   .schemes button .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%;
                          margin-right: 8px; vertical-align: -1px; }
   .schemes button.on { border-color: var(--accent); }
-  .send { width: 100%; margin-top: 26px; padding: 15px; border: 0; border-radius: 12px;
-          background: var(--accent); color: #fff; font: 20px "HelveticaNeue-CondensedBlack", sans-serif;
-          letter-spacing: .5px; }
+  .send { width: 100%; margin-top: 26px; padding: 16px 15px 12px; border: 0; border-radius: 12px;
+          background: var(--accent); color: #fff; font-size: 24px; letter-spacing: .5px; line-height: 1; }
   .send:disabled { opacity: .5; }
   .status { margin-top: 14px; text-align: center; min-height: 20px; white-space: pre-line; }
   .status.error { color: #ff8a8a; }
 </style></head>
 <body>
-  <h1>NEW MISSION</h1>
+  <h1 class="din">NEW MISSION</h1>
   <div class="card">
-    <div class="head"><div class="avatar" id="pAvatar"></div><div class="title" id="pTitle"></div></div>
-    <div class="tag"><b>+&#9829;&#xFE0E;</b> <span id="pName"></span></div>
+    <div class="head"><div class="avatar din" id="pAvatar"></div><div class="title din" id="pTitle"></div></div>
+    <div class="tag"><span class="plus">+</span><span class="heart">&#9829;&#xFE0E;</span><span id="pName"></span></div>
     <div class="desc" id="pDesc"></div>
   </div>
 
@@ -237,7 +238,7 @@ function formHtml(initial) {
     <button data-scheme="blue"><span class="dot"></span>Blue</button>
   </div>
 
-  <button class="send" id="send">SEND MISSION</button>
+  <button class="send din" id="send">SEND MISSION</button>
   <div class="status" id="status"></div>
 
 <script>
