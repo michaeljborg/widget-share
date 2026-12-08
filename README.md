@@ -1,22 +1,103 @@
 # widget-share
 
-Friends share custom "mission card" messages that show up on each other's iPhone home-screen widgets.
+Friends send each other game-style "mission card" messages, and each mission appears on both people's iPhone home-screen widgets.
 
-Widgets are drawn with the free [Scriptable](https://scriptable.app) app, so no Apple developer account is needed.
+```
+┌──────────────────────────────────────────┐
+│ [pic]  PICK UP DINNER                    │
+│ +♥ Jordan will appreciate this          │
+│ Tacos on the way home. Extra salsa.      │
+└──────────────────────────────────────────┘
+```
 
-## Status
+- **Widget** (`scriptable/mission-card.js`): runs in the free [Scriptable](https://scriptable.app) app and shows the latest mission. Tap it to send one.
+- **Compose** (`scriptable/send-mission.js`): a form inside Scriptable with a picture, title, description and a pink/blue colour scheme, plus a live preview.
+- **API** (`api/`): Vercel serverless functions backed by Neon Postgres.
 
-The prototype is a single widget script with hard-coded messages: `scriptable/mission-card.js`.
+No Apple developer account is needed.
 
-The backend (users, groups, messages) and a web form for sending missions come next.
+## Project layout
 
-## Try the prototype
+```
+api/          Vercel functions: GET /api/latest, POST /api/send
+lib/          Shared server code (database, auth, validation)
+db/schema.sql Tables: users, friend_groups, group_members, missions
+scripts/      Setup commands and a local dev server
+scriptable/   The two scripts that go on each iPhone
+test/         Tests (npm test)
+```
+
+## Setup
+
+### 1. Database (Neon)
+
+1. Create a new Neon project (or a separate database) just for this app.
+2. Copy its **pooled** connection string. The host contains `-pooler`.
+3. Create the tables from this repo:
+   ```sh
+   cp .env.example .env        # then paste the connection string into .env
+   npm install
+   npm run db:migrate
+   ```
+
+### 2. People
+
+Create an account for each person. Each command prints that person's personal token **once**:
+
+```sh
+npm run user:create -- --name "Jordan"
+npm run user:create -- --name "Riley"
+```
+
+Names are set here and show in "+♥ <name> will appreciate this". Both people go into the same group (`main`), so they see each other's missions. Send each person their token privately.
+
+### 3. API (Vercel)
+
+1. Import this GitHub repo as a new Vercel project. No build settings are needed.
+2. Add the environment variable `DATABASE_URL` with the same pooled Neon connection string.
+3. Deploy, and note the URL (e.g. `https://widget-share.vercel.app`).
+
+### 4. Each iPhone
 
 1. Install **Scriptable** from the App Store.
-2. In Scriptable, tap **+**, paste in the contents of `scriptable/mission-card.js`, and name the script `mission-card`. Tap ▶︎ to preview the card.
-3. **Home screen:** long-press → **+** → Scriptable → **Medium** → add it. Long-press the widget → **Edit Widget** → Script: `mission-card`. Optionally set **Parameter** to `1` or `2` to show other sample messages.
-4. **Optional avatar:** put an image named `avatar-lucia.jpg` in iCloud Drive → Scriptable. Without one, the card shows a pink square with the person's initial.
+2. Create two scripts named exactly `mission-card` and `send-mission`, and paste in the matching files from `scriptable/`.
+3. Run `send-mission` once, then enter the Vercel URL and your token.
+4. Add a Scriptable widget to the home screen (Medium works best). Long-press it → **Edit Widget** → Script: `mission-card`.
+
+Tapping the widget opens `send-mission`. To change the URL or token later, choose **Connection settings** in the picture menu.
+
+## Sending a mission
+
+1. Keep your current picture or pick a new one. A new picture replaces your saved picture.
+2. Fill in the title (up to 30 characters) and description (up to 120), and choose pink or blue.
+3. Tap **Send mission**. Both widgets show it at their next refresh.
+
+## Local development
+
+```sh
+npm run dev   # API at http://localhost:3000 using DATABASE_URL from .env
+npm test      # unit tests; API tests also run if TEST_DATABASE_URL is set
+```
+
+For a throwaway database with Docker:
+
+```sh
+docker run -d --rm --name widget-share-pg -e POSTGRES_PASSWORD=dev -p 54329:5432 postgres:17-alpine
+TEST_DATABASE_URL=postgres://postgres:dev@localhost:54329/postgres npm test
+```
+
+The API tests drop and recreate the tables, so never point `TEST_DATABASE_URL` at a real database.
+
+## API
+
+All requests need the header `Authorization: Bearer <token>`.
+
+| Route | Body | Returns |
+|---|---|---|
+| `GET /api/latest` | – | `{ me, mission }`. `mission` is `null` until one is sent. |
+| `POST /api/send` | `{ title, description, scheme: "pink" \| "blue", avatar?: base64 JPEG/PNG }` | `201 { mission }`, or `400` with `details` per field |
 
 ## Limits
 
-- iOS decides when widgets refresh, usually every 5–15+ minutes.
+- iOS decides when widgets refresh, usually every 5–15+ minutes, so a new mission isn't instant.
+- Tapping the widget opens the Scriptable app (widgets can't have text fields).
