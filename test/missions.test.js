@@ -15,13 +15,13 @@ test("defaults scheme to pink", () => {
 
 test("rejects missing and too-long fields", () => {
   assert.throws(
-    () => validateMission({ title: "x".repeat(31), description: "", scheme: "green" }),
+    () => validateMission({ title: "x".repeat(21), description: "", scheme: "green" }),
     (err) => err.status === 400 && Boolean(err.details.title && err.details.description && err.details.scheme),
   );
 });
 
 test("counts emoji as one character", () => {
-  assert.doesNotThrow(() => validateMission({ title: "💖".repeat(30), description: "ok" }));
+  assert.doesNotThrow(() => validateMission({ title: "💖".repeat(20), description: "ok" }));
 });
 
 test("accepts JPEG pictures and rejects other data", () => {
@@ -32,4 +32,9 @@ test("accepts JPEG pictures and rejects other data", () => {
 test("description allows up to 80 characters", () => {
   assert.doesNotThrow(() => validateMission({ title: "a", description: "x".repeat(80) }));
   assert.throws(() => validateMission({ title: "a", description: "x".repeat(81) }), /Invalid mission/);
+});
+
+test("title allows up to 20 characters", () => {
+  assert.doesNotThrow(() => validateMission({ title: "x".repeat(20), description: "ok" }));
+  assert.throws(() => validateMission({ title: "x".repeat(21), description: "ok" }), /Invalid mission/);
 });

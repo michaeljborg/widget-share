@@ -26,7 +26,7 @@ create table if not exists missions (
   id          serial primary key,
   group_id    integer not null references friend_groups(id) on delete cascade,
   sender_id   integer not null references users(id) on delete cascade,
-  title       text not null check (char_length(title) between 1 and 30),
+  title       text not null check (char_length(title) between 1 and 20),
   description text not null check (char_length(description) between 1 and 80),
   scheme      text not null check (scheme in ('pink', 'blue')),
   created_at  timestamptz not null default now()

@@ -63,14 +63,15 @@ Names are set here and show in "+♥ <name> will appreciate this". Both people g
 2. Create two scripts named exactly `mission-card` and `send-mission`, and paste in the matching files from `scriptable/`.
 3. Run `send-mission` once, then enter the Vercel URL and your token.
 4. Add a **Medium** Scriptable widget to the home screen (the only size the card is built for). Long-press it → **Edit Widget** → Script: `mission-card`.
+5. Optional: add a background picture. Save it as `widget-share-background.jpg` (or `.png`) in the **Scriptable** folder in iCloud Drive (Files app → iCloud Drive → Scriptable). The card shows it faintly under the dark navy. Without it, the card is plain navy. The picture isn't part of this repo, so each phone needs its own copy.
 
-Tapping the widget opens `send-mission`. To change the URL or token later, choose **Connection settings** in the picture menu.
+Tapping the widget opens `send-mission`. To change the URL or token later, tap **Connection settings** at the bottom of the form.
 
 ## Sending a mission
 
-1. Keep your current picture or pick a new one. A new picture replaces your saved picture.
-2. Fill in the title (up to 30 characters) and description (up to 80), and choose pink or blue.
-3. Tap **Send mission**. Both widgets show it at their next refresh.
+1. Choose a picture: tap **+** to pick a new one from Photos, or tap one of your last 5 (kept on your phone). Pictures with a transparent background, such as a cut-out from Photos, get the theme colour behind them.
+2. Fill in the title (up to 20 characters) and description (up to 80), and choose pink or blue.
+3. Tap **Send**. Both widgets show it at their next refresh.
 
 ## UI preview (no phone needed)
 
@@ -81,6 +82,8 @@ npm run preview   # open http://localhost:4321
 This page runs the real `scriptable/mission-card.js` and `scriptable/send-mission.js` in the browser, using a stand-in for Scriptable. It shows the medium widget at actual iPhone size next to the compose form. Saving either script updates the page straight away.
 
 The sidebar has controls for the sender, title, description, colour scheme and picture, and for states such as "no missions yet" or "offline". Sending from the form updates the widgets. The preview doesn't need the API or a database.
+
+To preview a background picture, put it at `preview/local/background.png` (or `.jpg`). That folder is ignored by git.
 
 The layout is close to iOS but not identical, so check final tweaks on a real phone.
 

@@ -242,6 +242,9 @@ export class DrawContext {
     }
     for (const op of this._ops) op(x);
     const img = new ScriptableImage(canvas.toDataURL("image/png"), this.size.width, this.size.height);
+    // Draw from the canvas itself: the <img> above isn't decoded yet, so
+    // using it straight away (e.g. Data.fromPNG) would give a blank picture.
+    img._el = canvas;
     return img;
   }
 }
@@ -613,7 +616,7 @@ export function createRuntime(opts) {
     readString: (p) => files.get(p) ?? null,
     writeString: (p, s) => files.set(p, s),
     remove: (p) => files.delete(p),
-    readImage: () => null,
+    readImage: (p) => (files.get(p) instanceof ScriptableImage ? files.get(p) : null),
     isFileStoredIniCloud: () => false,
     isFileDownloaded: () => true,
     downloadFileFromiCloud: async () => {},

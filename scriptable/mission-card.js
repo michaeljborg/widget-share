@@ -32,6 +32,11 @@ const BODY_FONT = "AvenirNext-Regular";
 const SZ = { pad: 16, avatar: 38, title: 30, tag: 15, plus: 12, heart: 17, body: 16, gapHead: 12, gapTag: 8 };
 // Top bar: widget corner radius, navy gap from the edge, bar thickness (pt)
 const FRAME = { radius: 22, gap: 3, thickness: 4 };
+// Background picture, shown faintly under the navy: put it in Scriptable's
+// folder in iCloud Drive (or in Scriptable on the phone), named
+// widget-share-background.jpg or .png. Without it the card is plain navy.
+const BACKGROUND_FILES = ["widget-share-background.jpg", "widget-share-background.png"];
+const BACKGROUND_SHADE = 0.8; // how strongly the navy covers the picture (0-1)
 const HEART = "♥︎"; // ♥ forced to text style so it can be tinted
 
 const DEMO = {
@@ -43,6 +48,7 @@ const DEMO = {
 
 // ---------- Main ----------
 const state = await loadState();
+const backgroundPicture = await loadBackgroundPicture();
 const family = config.widgetFamily || "medium";
 const widget = family === "medium" ? buildCard(state) : buildSizeHint();
 widget.url = `scriptable:///run/${encodeURIComponent(COMPOSE_SCRIPT)}`;
@@ -195,6 +201,8 @@ function buildSizeHint() {
 }
 
 // ---------- Frame ----------
+// Drawn as the widget's background image: your background picture under a
+// navy shade, and the accent bar along the top.
 // In the reference, a thin navy rim surrounds the accent bar on every side.
 // The widget's corners are round, so the bar follows the widget's edge into
 // each corner but stops before the curve turns downwards, so its ends taper
@@ -205,30 +213,75 @@ function buildSizeHint() {
 function drawFrame(accent) {
   const W = 338;
   const H = 158;
-  const { radius: R, gap: g, thickness: t } = FRAME;
   const ctx = new DrawContext();
   ctx.size = new Size(W, H);
   ctx.respectScreenScale = true;
 
   ctx.setFillColor(NAVY);
   ctx.fillRect(new Rect(0, 0, W, H));
+  drawPicture(ctx, W, H);
 
-  // The widget's outline, g in from the edge, filled with the accent...
   ctx.setFillColor(accent);
-  ctx.addPath(roundedRect(g, W, H, R - g));
+  ctx.addPath(barPath(W));
   ctx.fillPath();
-
-  // ...and everything below the bar painted back to navy. What remains is
-  // the bar, with ends that taper along the corner curves.
-  ctx.setFillColor(NAVY);
-  ctx.fillRect(new Rect(0, g + t, W, H - g - t));
-
   return ctx.getImage();
 }
 
-function roundedRect(inset, W, H, r) {
+// Your background picture, cropped to fill the card, under a navy shade so
+// the text stays easy to read. Plain navy if there is no picture.
+function drawPicture(ctx, W, H) {
+  const img = backgroundPicture;
+  if (!img) return;
+  const scale = Math.max(W / img.size.width, H / img.size.height);
+  const w = img.size.width * scale;
+  const h = img.size.height * scale;
+  ctx.drawImageInRect(img, new Rect((W - w) / 2, (H - h) / 2, w, h));
+  ctx.setFillColor(new Color(NAVY.hex, BACKGROUND_SHADE));
+  ctx.fillRect(new Rect(0, 0, W, H));
+}
+
+// Finds the background picture in iCloud Drive or on the phone.
+async function loadBackgroundPicture() {
+  const managers = [];
+  try {
+    managers.push(FileManager.iCloud());
+  } catch (e) {} // iCloud Drive turned off
+  managers.push(FileManager.local());
+  for (const fm of managers) {
+    for (const name of BACKGROUND_FILES) {
+      const path = fm.joinPath(fm.documentsDirectory(), name);
+      if (!fm.fileExists(path)) continue;
+      try {
+        if (fm.isFileStoredIniCloud(path) && !fm.isFileDownloaded(path)) await fm.downloadFileFromiCloud(path);
+        const img = fm.readImage(path);
+        if (img) return img;
+      } catch (e) {}
+    }
+  }
+  return null;
+}
+
+// The accent bar: the part of the widget's outline (inset FRAME.gap) that
+// lies within FRAME.thickness of its top edge.
+function barPath(W) {
+  const { radius: R, gap: g, thickness: t } = FRAME;
+  const r = R - g; // corner radius of the inset outline
+  const bottom = g + t;
+  const dx = Math.sqrt(r * r - (r - t) * (r - t)); // where the corner meets the bar's bottom edge
   const p = new Path();
-  p.addRoundedRect(new Rect(inset, inset, W - inset * 2, H - inset * 2), r, r);
+  const corner = (cx, from, to) => {
+    const n = 12;
+    for (let i = 1; i <= n; i++) {
+      const a = from + ((to - from) * i) / n;
+      p.addLine(new Point(cx + r * Math.cos(a), g + r - r * Math.sin(a)));
+    }
+  };
+  const tipAngle = Math.asin((r - t) / r); // angle of the tip, measured up from horizontal
+  p.move(new Point(g + r - dx, bottom));
+  corner(g + r, Math.PI - tipAngle, Math.PI / 2); // left corner, up to the top edge
+  p.addLine(new Point(W - g - r, g));
+  corner(W - g - r, Math.PI / 2, tipAngle); // right corner, down to the tip
+  p.closeSubpath();
   return p;
 }
 

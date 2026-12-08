@@ -12,12 +12,17 @@ const KEY_API = "widget-share.apiBase";
 const KEY_TOKEN = "widget-share.token";
 const KEY_SCHEME = "widget-share.lastScheme";
 
-const LIMITS = { title: 30, description: 80 };
+const LIMITS = { title: 20, description: 80 };
 const ACCENTS = { pink: "#F947AE", blue: "#4CB4FF" };
 // Behind pictures with a transparent background (same as mission-card)
 const ACCENTS_DARK = { pink: "#C23788", blue: "#3B8CC7" };
 const TAGLINE = "will appreciate this";
 const AVATAR_SIZE = 180; // px, square: 3x the widget's 38pt picture, with room to spare
+const RECENT_FILE = "widget-share-pictures.json"; // your last pictures, on this phone
+const RECENT_MAX = 5;
+// Same background picture and shade as mission-card
+const BACKGROUND_FILES = ["widget-share-background.jpg", "widget-share-background.png"];
+const BACKGROUND_SHADE = 0.8;
 
 // ---------- Main ----------
 let settings = readSettings();
@@ -34,10 +39,7 @@ while (settings) {
   settings = await askSettings();
 }
 
-if (me) {
-  const picture = await choosePicture(me);
-  if (picture !== null) await compose(settings, me, picture);
-}
+if (me) await compose(me);
 Script.complete();
 
 // ======================================================================
@@ -70,35 +72,6 @@ async function askSettings() {
   return { apiBase, token };
 }
 
-// Returns { base64 } for a new picture, { base64: null } to keep the
-// current one, or null if cancelled. May also reopen the settings.
-async function choosePicture(me) {
-  const a = new Alert();
-  a.title = "Mission picture";
-  a.message = me.avatar ? "Keep your current picture or choose a new one." : "You don't have a picture yet.";
-  a.addAction(me.avatar ? "Keep current picture" : "Continue without one");
-  a.addAction("Choose new picture");
-  a.addAction("Connection settings");
-  a.addCancelAction("Cancel");
-  const choice = await a.presentSheet();
-
-  if (choice === 0) return { base64: null };
-  if (choice === 1) {
-    try {
-      const img = await Photos.fromLibrary();
-      return { base64: squarePng(img) };
-    } catch (e) {
-      return choosePicture(me); // picker dismissed
-    }
-  }
-  if (choice === 2) {
-    const s = await askSettings();
-    if (s) settings = s;
-    return choosePicture(me);
-  }
-  return null;
-}
-
 // Center-crops to a square and shrinks to AVATAR_SIZE, as base64 PNG.
 // PNG keeps a transparent background (e.g. a cut-out from Photos), which the
 // widget fills with the theme colour.
@@ -115,30 +88,119 @@ function squarePng(img) {
   return Data.fromPNG(ctx.getImage()).toBase64String();
 }
 
-// Shows the HTML form and sends the mission when the user taps Send.
-async function compose(settings, me, picture) {
+// ---------- Recent pictures ----------
+// Your last RECENT_MAX pictures (base64), newest first, kept on this phone.
+function recentPath() {
+  const fm = FileManager.local();
+  return fm.joinPath(fm.documentsDirectory(), RECENT_FILE);
+}
+
+function loadRecent(current) {
+  let list = [];
+  try {
+    const fm = FileManager.local();
+    if (fm.fileExists(recentPath())) list = JSON.parse(fm.readString(recentPath()));
+  } catch (e) {}
+  // The picture the server has for you always comes first.
+  return current ? withFirst(list, current) : list;
+}
+
+function saveRecent(list) {
+  try {
+    FileManager.local().writeString(recentPath(), JSON.stringify(list));
+  } catch (e) {}
+}
+
+function withFirst(list, picture) {
+  return [picture, ...list.filter((p) => p !== picture)].slice(0, RECENT_MAX);
+}
+
+// ---------- Background picture ----------
+// The widget's background picture (see mission-card), shrunk and returned
+// as base64 JPEG for the form's preview card. Null if there isn't one.
+async function loadBackground() {
+  const managers = [];
+  try {
+    managers.push(FileManager.iCloud());
+  } catch (e) {} // iCloud Drive turned off
+  managers.push(FileManager.local());
+  for (const fm of managers) {
+    for (const name of BACKGROUND_FILES) {
+      const path = fm.joinPath(fm.documentsDirectory(), name);
+      if (!fm.fileExists(path)) continue;
+      try {
+        if (fm.isFileStoredIniCloud(path) && !fm.isFileDownloaded(path)) await fm.downloadFileFromiCloud(path);
+        const img = fm.readImage(path);
+        if (img) return shrinkJpeg(img, 800);
+      } catch (e) {}
+    }
+  }
+  return null;
+}
+
+function shrinkJpeg(img, maxWidth) {
+  const scale = Math.min(1, maxWidth / img.size.width);
+  const ctx = new DrawContext();
+  ctx.size = new Size(img.size.width * scale, img.size.height * scale);
+  ctx.respectScreenScale = false;
+  ctx.drawImageInRect(img, new Rect(0, 0, ctx.size.width, ctx.size.height));
+  return Data.fromJPEG(ctx.getImage()).toBase64String();
+}
+
+// ---------- Compose ----------
+// Shows the form. The page reports what was tapped: "send", "newPicture"
+// or "settings". Picture choices happen inside the form.
+async function compose(me) {
   const scheme = Keychain.contains(KEY_SCHEME) ? Keychain.get(KEY_SCHEME) : "pink";
-  const avatar = picture.base64 || me.avatar;
+  let pictures = loadRecent(me.avatar);
+  saveRecent(pictures);
   const wv = new WebView();
-  await wv.loadHTML(formHtml({ name: me.name, avatar, scheme }));
+  const background = await loadBackground();
+  await wv.loadHTML(formHtml({ name: me.name, scheme, pictures, background }));
 
   const closed = wv.present(false).then(() => ({ action: "closed" }));
   while (true) {
-    // Waits until the page calls completion() (Send tapped) or the sheet closes.
+    // Waits until the page calls completion() or the sheet closes.
     const result = await Promise.race([
       closed,
-      wv.evaluateJavaScript("window.onSubmit = (data) => completion(data);", true),
+      wv.evaluateJavaScript("window.onAction = (data) => completion(data);", true),
     ]);
     if (!result || result.action === "closed") return;
 
+    if (result.action === "newPicture") {
+      let img = null;
+      try {
+        img = await Photos.fromLibrary();
+      } catch (e) {} // picker dismissed
+      if (img) {
+        pictures = withFirst(pictures, squarePng(img));
+        saveRecent(pictures);
+      }
+      await wv.evaluateJavaScript(`setPictures(${JSON.stringify(pictures)}, ${img ? 0 : "null"})`);
+      continue;
+    }
+
+    if (result.action === "settings") {
+      const s = await askSettings();
+      if (s) settings = s;
+      await wv.evaluateJavaScript("setStatus('', false)");
+      continue;
+    }
+
+    // Send. Only upload the picture if it isn't already the one the server has.
+    const chosen = pictures[result.picture] || null;
     const res = await api(settings, "POST", "/api/send", {
       title: result.title,
       description: result.description,
       scheme: result.scheme,
-      avatar: picture.base64,
+      avatar: chosen && chosen !== me.avatar ? chosen : undefined,
     });
     if (res.ok) {
       Keychain.set(KEY_SCHEME, result.scheme);
+      if (chosen) {
+        me.avatar = chosen;
+        saveRecent(withFirst(pictures, chosen));
+      }
       await wv.evaluateJavaScript(`showResult(true, ${JSON.stringify("Sent! Swipe down to close.")})`);
       await closed;
       return;
@@ -176,7 +238,7 @@ async function showError(message) {
 
 // ---------- Form page ----------
 function formHtml(initial) {
-  const data = JSON.stringify({ ...initial, accents: ACCENTS, accentsDark: ACCENTS_DARK, limits: LIMITS, tagline: TAGLINE }).replace(
+  const data = JSON.stringify({ ...initial, shade: BACKGROUND_SHADE, accents: ACCENTS, accentsDark: ACCENTS_DARK, limits: LIMITS, tagline: TAGLINE }).replace(
     /</g,
     "\\u003c",
   );
@@ -189,16 +251,13 @@ function formHtml(initial) {
   body { margin: 0; padding: 20px 16px 40px; background: #000B1C; color: #F8F6FA;
          font: 500 16px "Avenir Next", -apple-system, system-ui, sans-serif; }
   .din { font-family: "DIN Condensed", "DINCondensed-Bold", "Arial Narrow", sans-serif; font-weight: 700; }
-  h1 { font-size: 30px; letter-spacing: .5px; margin: 0 0 14px; line-height: 1; }
   .card { position: relative; background: var(--navy); padding: 18px 16px 16px;
           border-radius: 22px; margin-bottom: 22px; }
-  /* Same bar as the widget: 3px in from the edge, following the rounded
-     corners only for its own thickness so the ends taper. */
-  .card::before { content: ""; position: absolute; top: 3px; left: 3px; right: 3px; height: 19px;
-          border: 4px solid var(--accent); border-bottom: 0; border-radius: 19px 19px 0 0;
-          clip-path: inset(0 0 15px 0); }
+  /* Same bar as the widget, drawn by drawBar() below. */
+  .bar { position: absolute; top: 0; left: 0; width: 100%; height: 8px; overflow: visible; }
+  .bar path { fill: var(--accent); }
   .head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-  .avatar { width: 38px; height: 38px; background: var(--accent) center/cover; display: grid; border: 2px solid var(--accent);
+  .avatar { width: 38px; height: 38px; background: var(--accent) center/cover no-repeat; background-origin: border-box; display: grid; border: 2px solid var(--accent);
             place-items: center; font-size: 27px; line-height: 1; padding-top: 8px; flex: none; }
   .avatar.photo { background-color: var(--accent-dark); } /* shows through transparent pictures */
   .title { font-size: 30px; line-height: 1; padding-top: 9px; text-transform: uppercase;
@@ -209,6 +268,16 @@ function formHtml(initial) {
   .desc { font-weight: 400; font-size: 16px; display: -webkit-box; -webkit-line-clamp: 2;
           -webkit-box-orient: vertical; overflow: hidden; }
   .placeholder { opacity: .45; }
+  .pictures { display: flex; gap: 8px; }
+  .pictures button { width: 50px; height: 50px; padding: 0; border-radius: 8px; flex: none;
+                     border: 2px solid transparent; background: var(--accent-dark) center/cover no-repeat;
+                     background-origin: border-box; } /* fill under the border; no repeated edge */
+  .pictures button.on { border-color: var(--accent); box-shadow: 0 0 0 2px #000B1C inset; }
+  .pictures .new { background: #0A1B36; border: 1px dashed #3A5280; color: #F8F6FA; font-size: 26px;
+                   line-height: 1; }
+  .pictures .none { background: var(--accent); color: #fff; font-size: 26px; padding-top: 6px; }
+  .link { display: block; margin: 18px auto 0; background: none; border: 0; color: #F8F6FA;
+          opacity: .55; font: inherit; font-size: 14px; text-decoration: underline; }
   label { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: .5px;
           opacity: .7; margin: 16px 0 6px; }
   .count { float: right; }
@@ -229,12 +298,15 @@ function formHtml(initial) {
   .status.error { color: #ff8a8a; }
 </style></head>
 <body>
-  <h1 class="din">NEW MISSION</h1>
   <div class="card">
+    <svg class="bar" aria-hidden="true"><path id="barPath"/></svg>
     <div class="head"><div class="avatar din" id="pAvatar"></div><div class="title din" id="pTitle"></div></div>
     <div class="tag"><span class="plus">+</span><span class="heart">&#9829;&#xFE0E;</span><span id="pName"></span></div>
     <div class="desc" id="pDesc"></div>
   </div>
+
+  <label>Picture</label>
+  <div class="pictures" id="pictures"></div>
 
   <label>Title <span class="count" id="cTitle"></span></label>
   <input id="title" autocomplete="off" placeholder="Go to Sound Go Round">
@@ -248,8 +320,9 @@ function formHtml(initial) {
     <button data-scheme="blue"><span class="dot"></span>Blue</button>
   </div>
 
-  <button class="send din" id="send">SEND MISSION</button>
+  <button class="send din" id="send">SEND</button>
   <div class="status" id="status"></div>
+  <button class="link" id="settings">Connection settings</button>
 
 <script>
   const D = ${data};
@@ -260,21 +333,78 @@ function formHtml(initial) {
   $("title").maxLength = D.limits.title * 2;
   $("desc").maxLength = D.limits.description * 2;
   $("pName").textContent = D.name + " " + D.tagline;
-  if (D.avatar) {
-    const type = D.avatar.startsWith("iVBOR") ? "png" : "jpeg";
-    $("pAvatar").style.backgroundImage = "url(data:image/" + type + ";base64," + D.avatar + ")";
-    $("pAvatar").classList.add("photo");
+  const initial = (D.name || "?").charAt(0).toUpperCase();
+  if (D.background) {
+    // Same as the widget: the picture under a navy shade
+    const shade = "rgba(1, 20, 45, " + D.shade + ")";
+    document.querySelector(".card").style.background =
+      "linear-gradient(" + shade + ", " + shade + "), url(data:image/jpeg;base64," + D.background + ") center/cover";
   }
-  else $("pAvatar").textContent = (D.name || "?").charAt(0).toUpperCase();
+  const imageUrl = (b64) => "url(data:image/" + (b64.startsWith("iVBOR") ? "png" : "jpeg") + ";base64," + b64 + ")";
+
+  // Pictures: a "+" tile to add a new one, then your recent ones, newest first.
+  let pictures = D.pictures || [];
+  let picture = pictures.length ? 0 : null; // index of the chosen picture
+
+  function renderPictures() {
+    const row = $("pictures");
+    row.replaceChildren();
+    const add = document.createElement("button");
+    add.className = "new";
+    add.textContent = "+";
+    add.setAttribute("aria-label", "New picture");
+    add.addEventListener("click", () => act({ action: "newPicture" }));
+    row.append(add);
+    if (!pictures.length) {
+      const none = document.createElement("button");
+      none.className = "none din on";
+      none.textContent = initial;
+      row.append(none);
+    }
+    pictures.forEach((b64, i) => {
+      const b = document.createElement("button");
+      b.style.backgroundImage = imageUrl(b64);
+      b.classList.toggle("on", i === picture);
+      b.setAttribute("aria-label", "Picture " + (i + 1));
+      b.addEventListener("click", () => { picture = i; renderPictures(); render(); });
+      row.append(b);
+    });
+    const av = $("pAvatar");
+    if (picture !== null && pictures[picture]) {
+      av.style.backgroundImage = imageUrl(pictures[picture]);
+      av.classList.add("photo");
+      av.textContent = "";
+    } else {
+      av.style.backgroundImage = "";
+      av.classList.remove("photo");
+      av.textContent = initial;
+    }
+  }
+
+  window.setPictures = (list, chosen) => {
+    pictures = list;
+    if (chosen !== null) picture = chosen;
+    if (picture === null && pictures.length) picture = 0;
+    renderPictures();
+    setStatus("", false);
+  };
+
+  // Hands a request to the script; window.onAction is set while it listens.
+  function act(data) {
+    if (!window.onAction || sending) return;
+    const send = window.onAction;
+    window.onAction = null;
+    send(data);
+  }
   document.querySelectorAll(".schemes .dot").forEach((dot) => {
     dot.style.background = D.accents[dot.parentElement.dataset.scheme];
   });
 
   function render() {
     const t = $("title").value.trim(), d = $("desc").value.trim();
-    $("pTitle").textContent = t || "Mission title";
+    $("pTitle").textContent = t || "Title";
     $("pTitle").classList.toggle("placeholder", !t);
-    $("pDesc").textContent = d || "Mission description";
+    $("pDesc").textContent = d || "Description";
     $("pDesc").classList.toggle("placeholder", !d);
     $("cTitle").textContent = len(t) + "/" + D.limits.title;
     $("cDesc").textContent = len(d) + "/" + D.limits.description;
@@ -292,12 +422,14 @@ function formHtml(initial) {
     b.addEventListener("click", () => { scheme = b.dataset.scheme; render(); }));
 
   $("send").addEventListener("click", () => {
-    if (!window.onSubmit) return;
+    if (!window.onAction || sending) return;
+    const data = { action: "send", title: $("title").value.trim(), description: $("desc").value.trim(), scheme, picture };
+    act(data);
     sending = true;
     setStatus("Sending…", false);
     render();
-    window.onSubmit({ title: $("title").value.trim(), description: $("desc").value.trim(), scheme });
   });
+  $("settings").addEventListener("click", () => act({ action: "settings" }));
 
   function setStatus(text, isError) {
     $("status").textContent = text;
@@ -311,6 +443,24 @@ function formHtml(initial) {
     render();
   };
 
+  // The accent bar, the same shape as the widget's (see barPath in
+  // mission-card): 3px in from the edge, 4px thick, its ends tapering to a
+  // point along the 22px corners.
+  function drawBar() {
+    const W = document.querySelector(".card").clientWidth;
+    const R = 22, g = 3, t = 4;
+    const r = R - g;
+    const dx = Math.sqrt(r * r - (r - t) * (r - t));
+    $("barPath").setAttribute("d",
+      "M" + (g + r - dx) + " " + (g + t) +
+      " A" + r + " " + r + " 0 0 1 " + (g + r) + " " + g +
+      " L" + (W - g - r) + " " + g +
+      " A" + r + " " + r + " 0 0 1 " + (W - g - r + dx) + " " + (g + t) + " Z");
+  }
+  window.addEventListener("resize", drawBar);
+
+  drawBar();
+  renderPictures();
   render();
 </script>
 </body></html>`;

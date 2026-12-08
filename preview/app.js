@@ -4,9 +4,24 @@ import { createRuntime, Font, renderWidget, runScript, ScriptableImage } from ".
 const SIZES = {
   medium: { width: 338, height: 158 },
 };
-const LIMITS = { title: 30, description: 80 };
+const LIMITS = { title: 20, description: 80 };
 const API_BASE = "https://preview.local";
 const STORE = "widget-share-preview";
+
+// Files the scripts save on the "phone" (e.g. recent pictures), kept
+// between runs and reloads.
+const FILES_KEY = "widget-share-preview-files";
+const phoneFiles = new Map(JSON.parse(localStorage.getItem(FILES_KEY) || "[]"));
+const setFile = phoneFiles.set.bind(phoneFiles);
+phoneFiles.set = (k, v) => {
+  setFile(k, v);
+  try {
+    localStorage.setItem(FILES_KEY, JSON.stringify([...phoneFiles]));
+  } catch (e) {
+    log(`⚠ couldn't save preview files: ${e.message}`);
+  }
+  return phoneFiles;
+};
 
 const SAMPLE = {
   mode: "mission",
@@ -97,8 +112,33 @@ function keychainFor(mode) {
   return k;
 }
 
+// A background picture for the "map" texture, if preview/local/ has one
+// (that folder is kept out of git).
+let backgroundPicture = null;
+async function loadBackgroundPicture() {
+  for (const name of ["background.png", "background.jpg"]) {
+    try {
+      const res = await fetch(`/preview/local/${name}`, { cache: "no-store" });
+      if (!res.ok) continue;
+      const blob = await res.blob();
+      const url = await new Promise((r) => {
+        const reader = new FileReader();
+        reader.onload = () => r(reader.result);
+        reader.readAsDataURL(blob);
+      });
+      backgroundPicture = { name, image: await ScriptableImage.load(url) };
+      return;
+    } catch (e) {}
+  }
+}
+
+function backgroundPath() {
+  return `/documents/widget-share-background.${backgroundPicture.name.split(".").pop()}`;
+}
+
 function filesFor(mode) {
   const files = new Map();
+  if (backgroundPicture) files.set(backgroundPath(), backgroundPicture.image);
   if (mode === "offline") {
     files.set("/cache/widget-share-latest.json", JSON.stringify({ me: me(), mission: mission() }));
   }
@@ -178,14 +218,13 @@ async function runCompose() {
 
   const runtime = createRuntime({
     keychain: keychainFor("mission"),
-    files: new Map(),
+    files: withBackground(phoneFiles),
     api: (m, p, b) => fakeApi(m, p, b, { online: true }),
     log: (l) => log(`[form] ${l}`),
     config: { runsInWidget: false, runsInApp: true, widgetFamily: null },
-    // "Keep current picture" is chosen automatically; use the Picture
-    // control on the left to change it.
-    onAlert: async (alert) => (alert.title === "Mission picture" ? 0 : -1),
-    pickPhoto: async () => (state.avatar ? ScriptableImage.load(dataUrl(state.avatar)) : null),
+    onAlert: async () => -1, // e.g. Connection settings: cancelled
+    pickPhoto: pickPhotoFile, // "+" in the form opens a file chooser
+
     webView: {
       load: (html) =>
         new Promise((resolve) => {
@@ -280,6 +319,8 @@ $("avatarClear").onclick = () => {
 };
 $("reset").onclick = () => {
   state = { ...SAMPLE, zoom: state.zoom };
+  phoneFiles.clear(); // forget recent pictures too
+  localStorage.removeItem(FILES_KEY);
   save();
   syncControls();
   renderWidgets();
@@ -298,6 +339,40 @@ async function squarePngBase64(file, size) {
     .getContext("2d")
     .drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
   return canvas.toDataURL("image/png").split(",")[1];
+}
+
+// Stands in for the photo library: resolves with the chosen file as an
+// image, or null if the chooser is cancelled.
+function pickPhotoFile() {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return resolve(null);
+      const url = await new Promise((r) => {
+        const reader = new FileReader();
+        reader.onload = () => r(reader.result);
+        reader.readAsDataURL(file);
+      });
+      resolve(await ScriptableImage.load(url));
+    };
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
+// The phone's saved files plus the background picture (which isn't saved
+// with them, as it's too big for the browser's storage).
+function withBackground(files) {
+  const extra = () => (backgroundPicture ? new Map([[backgroundPath(), backgroundPicture.image]]) : new Map());
+  return {
+    has: (p) => extra().has(p) || files.has(p),
+    get: (p) => (extra().has(p) ? extra().get(p) : files.get(p)),
+    set: (p, v) => files.set(p, v),
+    delete: (p) => files.delete(p),
+  };
 }
 
 function dataUrl(b64) {
@@ -330,6 +405,7 @@ function connectLive() {
 syncControls();
 void new Font("HelveticaNeue-CondensedBlack", 20).cssParts; // registers the local font
 await document.fonts.load('900 20px "sc-HelveticaNeue-CondensedBlack"').catch(() => {});
+await loadBackgroundPicture();
 await loadSources();
 renderWidgets();
 runCompose();
