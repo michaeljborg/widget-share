@@ -35,15 +35,21 @@ createServer(async (req, res) => {
   }
 }).listen(port, () => console.log(`Preview running at http://localhost:${port}`));
 
-// Tell open pages which file changed.
+// Tell open pages which files changed. Changes that arrive close together
+// are sent together, so none are lost.
+const pending = new Map();
 let timer;
 for (const dir of served) {
   watch(join(root, dir), (event, file) => {
     if (!file) return;
+    pending.set(`${dir}/${file}`, { dir, file });
     clearTimeout(timer);
     timer = setTimeout(() => {
-      for (const res of clients) res.write(`data: ${JSON.stringify({ dir, file })}\n\n`);
-      console.log(`changed: ${dir}/${file}`);
+      for (const change of pending.values()) {
+        for (const res of clients) res.write(`data: ${JSON.stringify(change)}\n\n`);
+        console.log(`changed: ${change.dir}/${change.file}`);
+      }
+      pending.clear();
     }, 80);
   });
 }
