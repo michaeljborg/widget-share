@@ -28,3 +28,8 @@ test("accepts JPEG pictures and rejects other data", () => {
   assert.equal(validateMission({ title: "a", description: "b", avatar: JPEG_B64 }).avatar.length, 7);
   assert.throws(() => validateMission({ title: "a", description: "b", avatar: "aGVsbG8=" }), /Invalid mission/);
 });
+
+test("description allows up to 80 characters", () => {
+  assert.doesNotThrow(() => validateMission({ title: "a", description: "x".repeat(80) }));
+  assert.throws(() => validateMission({ title: "a", description: "x".repeat(81) }), /Invalid mission/);
+});

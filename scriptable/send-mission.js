@@ -12,10 +12,12 @@ const KEY_API = "widget-share.apiBase";
 const KEY_TOKEN = "widget-share.token";
 const KEY_SCHEME = "widget-share.lastScheme";
 
-const LIMITS = { title: 30, description: 120 };
+const LIMITS = { title: 30, description: 80 };
 const ACCENTS = { pink: "#F947AE", blue: "#4CB4FF" };
+// Behind pictures with a transparent background (same as mission-card)
+const ACCENTS_DARK = { pink: "#C23788", blue: "#3B8CC7" };
 const TAGLINE = "will appreciate this";
-const AVATAR_SIZE = 240; // px, square
+const AVATAR_SIZE = 180; // px, square: 3x the widget's 38pt picture, with room to spare
 
 // ---------- Main ----------
 let settings = readSettings();
@@ -84,7 +86,7 @@ async function choosePicture(me) {
   if (choice === 1) {
     try {
       const img = await Photos.fromLibrary();
-      return { base64: squareJpeg(img) };
+      return { base64: squarePng(img) };
     } catch (e) {
       return choosePicture(me); // picker dismissed
     }
@@ -97,8 +99,10 @@ async function choosePicture(me) {
   return null;
 }
 
-// Center-crops to a square and shrinks to AVATAR_SIZE, as base64 JPEG.
-function squareJpeg(img) {
+// Center-crops to a square and shrinks to AVATAR_SIZE, as base64 PNG.
+// PNG keeps a transparent background (e.g. a cut-out from Photos), which the
+// widget fills with the theme colour.
+function squarePng(img) {
   const side = Math.min(img.size.width, img.size.height);
   const scale = AVATAR_SIZE / side;
   const w = img.size.width * scale;
@@ -106,9 +110,9 @@ function squareJpeg(img) {
   const ctx = new DrawContext();
   ctx.size = new Size(AVATAR_SIZE, AVATAR_SIZE);
   ctx.respectScreenScale = false;
-  ctx.opaque = true;
+  ctx.opaque = false;
   ctx.drawImageInRect(img, new Rect((AVATAR_SIZE - w) / 2, (AVATAR_SIZE - h) / 2, w, h));
-  return Data.fromJPEG(ctx.getImage()).toBase64String();
+  return Data.fromPNG(ctx.getImage()).toBase64String();
 }
 
 // Shows the HTML form and sends the mission when the user taps Send.
@@ -172,7 +176,7 @@ async function showError(message) {
 
 // ---------- Form page ----------
 function formHtml(initial) {
-  const data = JSON.stringify({ ...initial, accents: ACCENTS, limits: LIMITS, tagline: TAGLINE }).replace(
+  const data = JSON.stringify({ ...initial, accents: ACCENTS, accentsDark: ACCENTS_DARK, limits: LIMITS, tagline: TAGLINE }).replace(
     /</g,
     "\\u003c",
   );
@@ -180,23 +184,29 @@ function formHtml(initial) {
 <html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <style>
-  :root { --accent: #F947AE; --navy: #01142D; }
+  :root { --accent: #F947AE; --accent-dark: #C23788; --navy: #01142D; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin: 0; padding: 20px 16px 40px; background: #000B1C; color: #F8F6FA;
          font: 500 16px "Avenir Next", -apple-system, system-ui, sans-serif; }
   .din { font-family: "DIN Condensed", "DINCondensed-Bold", "Arial Narrow", sans-serif; font-weight: 700; }
   h1 { font-size: 30px; letter-spacing: .5px; margin: 0 0 14px; line-height: 1; }
-  .card { background: var(--navy); border-top: 4px solid var(--accent); padding: 14px 16px 16px;
-          border-radius: 4px; margin-bottom: 22px; }
+  .card { position: relative; background: var(--navy); padding: 18px 16px 16px;
+          border-radius: 22px; margin-bottom: 22px; }
+  /* Same bar as the widget: 3px in from the edge, following the rounded
+     corners only for its own thickness so the ends taper. */
+  .card::before { content: ""; position: absolute; top: 3px; left: 3px; right: 3px; height: 19px;
+          border: 4px solid var(--accent); border-bottom: 0; border-radius: 19px 19px 0 0;
+          clip-path: inset(0 0 15px 0); }
   .head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-  .avatar { width: 38px; height: 38px; background: var(--accent) center/cover; display: grid;
-            place-items: center; font-size: 27px; line-height: 1; padding-top: 4px; flex: none; }
-  .title { font-size: 30px; line-height: 1; padding-top: 4px; text-transform: uppercase;
+  .avatar { width: 38px; height: 38px; background: var(--accent) center/cover; display: grid; border: 2px solid var(--accent);
+            place-items: center; font-size: 27px; line-height: 1; padding-top: 8px; flex: none; }
+  .avatar.photo { background-color: var(--accent-dark); } /* shows through transparent pictures */
+  .title { font-size: 30px; line-height: 1; padding-top: 9px; text-transform: uppercase;
            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tag { display: flex; align-items: center; font-size: 15px; margin-bottom: 8px; }
   .tag .plus { color: var(--accent); font: 600 12px -apple-system, system-ui, sans-serif; margin-right: 1px; }
   .tag .heart { color: var(--accent); font-size: 17px; margin-right: 7px; }
-  .desc { font-weight: 600; font-size: 16px; display: -webkit-box; -webkit-line-clamp: 2;
+  .desc { font-weight: 400; font-size: 16px; display: -webkit-box; -webkit-line-clamp: 2;
           -webkit-box-orient: vertical; overflow: hidden; }
   .placeholder { opacity: .45; }
   label { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: .5px;
@@ -250,7 +260,11 @@ function formHtml(initial) {
   $("title").maxLength = D.limits.title * 2;
   $("desc").maxLength = D.limits.description * 2;
   $("pName").textContent = D.name + " " + D.tagline;
-  if (D.avatar) $("pAvatar").style.backgroundImage = "url(data:image/jpeg;base64," + D.avatar + ")";
+  if (D.avatar) {
+    const type = D.avatar.startsWith("iVBOR") ? "png" : "jpeg";
+    $("pAvatar").style.backgroundImage = "url(data:image/" + type + ";base64," + D.avatar + ")";
+    $("pAvatar").classList.add("photo");
+  }
   else $("pAvatar").textContent = (D.name || "?").charAt(0).toUpperCase();
   document.querySelectorAll(".schemes .dot").forEach((dot) => {
     dot.style.background = D.accents[dot.parentElement.dataset.scheme];
@@ -265,6 +279,7 @@ function formHtml(initial) {
     $("cTitle").textContent = len(t) + "/" + D.limits.title;
     $("cDesc").textContent = len(d) + "/" + D.limits.description;
     document.documentElement.style.setProperty("--accent", D.accents[scheme]);
+    document.documentElement.style.setProperty("--accent-dark", D.accentsDark[scheme]);
     document.querySelectorAll(".schemes button").forEach((b) => b.classList.toggle("on", b.dataset.scheme === scheme));
     const ok = t && d && len(t) <= D.limits.title && len(d) <= D.limits.description;
     $("send").disabled = !ok || sending;

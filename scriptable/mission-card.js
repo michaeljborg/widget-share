@@ -19,13 +19,19 @@ const CACHE_FILE = "widget-share-latest.json";
 // ---------- Style ----------
 const TAGLINE = "will appreciate this";
 const ACCENTS = { pink: new Color("#F947AE"), blue: new Color("#4CB4FF") };
+// About 22% darker: fills behind pictures with a transparent background
+const ACCENTS_DARK = { pink: new Color("#C23788"), blue: new Color("#3B8CC7") };
 const NAVY = new Color("#01142D");
 const WHITE = new Color("#F8F6FA");
 const MUTED = new Color("#F8F6FA", 0.5);
 // Built into iOS. Condensed caps for the title, rounded geometric sans for text.
 const TITLE_FONT = "DINCondensed-Bold";
 const TAG_FONT = "AvenirNext-Medium";
-const BODY_FONT = "AvenirNext-DemiBold";
+const BODY_FONT = "AvenirNext-Regular";
+// Card sizes in points (medium widget)
+const SZ = { pad: 16, avatar: 38, title: 30, tag: 15, plus: 12, heart: 17, body: 16, gapHead: 12, gapTag: 8 };
+// Top bar: widget corner radius, navy gap from the edge, bar thickness (pt)
+const FRAME = { radius: 22, gap: 3, thickness: 4 };
 const HEART = "♥︎"; // ♥ forced to text style so it can be tinted
 
 const DEMO = {
@@ -37,7 +43,8 @@ const DEMO = {
 
 // ---------- Main ----------
 const state = await loadState();
-const widget = await buildCard(state, config.widgetFamily || "medium");
+const family = config.widgetFamily || "medium";
+const widget = family === "medium" ? buildCard(state) : buildSizeHint();
 widget.url = `scriptable:///run/${encodeURIComponent(COMPOSE_SCRIPT)}`;
 widget.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000); // a hint only; iOS decides
 
@@ -106,69 +113,62 @@ function readCache() {
   }
 }
 
-// Home screen card (small / medium)
-async function buildCard({ mission: m, notice, empty }, fam) {
-  const small = fam === "small";
+// Home screen card (medium widget only)
+function buildCard({ mission: m, notice, empty }) {
   const accent = ACCENTS[m.scheme] || ACCENTS.pink;
-  const sz = small
-    ? { pad: 12, avatar: 0, title: 22, tag: 11, plus: 10, heart: 13, body: 12.5, gapHead: 6, gapTag: 4 }
-    : { pad: 16, avatar: 38, title: 30, tag: 15, plus: 12, heart: 17, body: 16, gapHead: 12, gapTag: 8 };
 
   const w = new ListWidget();
   w.setPadding(0, 0, 0, 0);
   w.backgroundColor = NAVY;
-
-  // Accent bar along the top
-  const bar = w.addStack();
-  bar.size = new Size(0, 4);
-  bar.backgroundColor = accent;
-  bar.addSpacer();
+  w.backgroundImage = drawFrame(accent);
 
   const content = w.addStack();
   content.layoutVertically();
-  content.setPadding(small ? 10 : 14, sz.pad, small ? 10 : 12, sz.pad);
+  content.setPadding(16, SZ.pad, 12, SZ.pad);
 
   // Header: square picture + condensed title
   const head = content.addStack();
   head.centerAlignContent();
-  if (sz.avatar) {
-    addAvatar(head, m.sender, accent, sz.avatar);
-    head.addSpacer(10);
-  }
-  const title = head.addText(m.title.toUpperCase());
-  title.font = new Font(TITLE_FONT, sz.title);
+  addAvatar(head, m.sender, m.scheme, SZ.avatar);
+  head.addSpacer(10);
+  // DIN capitals sit in the top 71% of their line, so pad the top by the
+  // empty 29% to centre the letters on the picture.
+  const titleBox = head.addStack();
+  titleBox.setPadding(SZ.title * 0.29, 0, 0, 0);
+  const title = titleBox.addText(m.title.toUpperCase());
+  title.font = new Font(TITLE_FONT, SZ.title);
   title.textColor = WHITE;
-  title.lineLimit = small ? 2 : 1;
+  title.lineLimit = 1;
   title.minimumScaleFactor = 0.6;
   head.addSpacer();
 
-  content.addSpacer(sz.gapHead);
+  content.addSpacer(SZ.gapHead);
 
   // "+♥ Name will appreciate this": small plus, bigger heart
   if (!empty) {
     const row = content.addStack();
     row.centerAlignContent();
     const plus = row.addText("+");
-    plus.font = Font.semiboldSystemFont(sz.plus);
+    plus.font = Font.semiboldSystemFont(SZ.plus);
     plus.textColor = accent;
     row.addSpacer(1);
     const heart = row.addText(HEART);
-    heart.font = Font.systemFont(sz.heart);
+    heart.font = Font.systemFont(SZ.heart);
     heart.textColor = accent;
-    row.addSpacer(small ? 5 : 7);
+    row.addSpacer(7);
     const tag = row.addText(`${m.sender.name} ${TAGLINE}`);
-    tag.font = new Font(TAG_FONT, sz.tag);
+    tag.font = new Font(TAG_FONT, SZ.tag);
     tag.textColor = WHITE;
     tag.lineLimit = 1;
     tag.minimumScaleFactor = 0.7;
-    content.addSpacer(sz.gapTag);
+    content.addSpacer(SZ.gapTag);
   }
 
   // Description
   const body = content.addText(m.description);
-  body.font = new Font(BODY_FONT, sz.body);
+  body.font = new Font(BODY_FONT, SZ.body);
   body.textColor = WHITE;
-  body.lineLimit = small ? 3 : 2;
+  body.lineLimit = 2;
   body.minimumScaleFactor = 0.8;
 
   if (notice) {
@@ -183,24 +183,85 @@ async function buildCard({ mission: m, notice, empty }, fam) {
   return w;
 }
 
+// Shown if the script is put in any widget size other than medium.
+function buildSizeHint() {
+  const w = new ListWidget();
+  w.backgroundColor = NAVY;
+  const t = w.addText("Use a medium widget for missions");
+  t.font = new Font(TAG_FONT, 13);
+  t.textColor = WHITE;
+  t.centerAlignText();
+  return w;
+}
+
+// ---------- Frame ----------
+// In the reference, a thin navy rim surrounds the accent bar on every side.
+// The widget's corners are round, so the bar follows the widget's edge into
+// each corner but stops before the curve turns downwards, so its ends taper
+// to a point along the curve.
+// Drawn at iPhone 13/14 point sizes; iOS scales the image, and other iPhones
+// have the same proportions.
+
+function drawFrame(accent) {
+  const W = 338;
+  const H = 158;
+  const { radius: R, gap: g, thickness: t } = FRAME;
+  const ctx = new DrawContext();
+  ctx.size = new Size(W, H);
+  ctx.respectScreenScale = true;
+
+  ctx.setFillColor(NAVY);
+  ctx.fillRect(new Rect(0, 0, W, H));
+
+  // The widget's outline, g in from the edge, filled with the accent...
+  ctx.setFillColor(accent);
+  ctx.addPath(roundedRect(g, W, H, R - g));
+  ctx.fillPath();
+
+  // ...and everything below the bar painted back to navy. What remains is
+  // the bar, with ends that taper along the corner curves.
+  ctx.setFillColor(NAVY);
+  ctx.fillRect(new Rect(0, g + t, W, H - g - t));
+
+  return ctx.getImage();
+}
+
+function roundedRect(inset, W, H, r) {
+  const p = new Path();
+  p.addRoundedRect(new Rect(inset, inset, W - inset * 2, H - inset * 2), r, r);
+  return p;
+}
+
 // ---------- Avatar ----------
-// The sender's square picture, or their initial on the accent colour.
-function addAvatar(parent, sender, accent, size) {
+// The sender's square picture in an accent frame, or their initial on the
+// accent colour. Pictures with a transparent background (e.g. a cut-out
+// from Photos) show a slightly darker accent behind the person.
+function addAvatar(parent, sender, scheme, size) {
+  const accent = ACCENTS[scheme] || ACCENTS.pink;
   const photo = sender && sender.avatar ? imageFromBase64(sender.avatar) : null;
   if (photo) {
-    const img = parent.addImage(photo);
+    const box = parent.addStack();
+    box.size = new Size(size, size);
+    box.backgroundColor = ACCENTS_DARK[scheme] || ACCENTS_DARK.pink;
+    const img = box.addImage(photo);
     img.imageSize = new Size(size, size);
     img.applyFillingContentMode();
+    img.borderWidth = 2; // a frame in the theme colour, drawn inside the edge
+    img.borderColor = accent;
     return;
   }
-  // A stack keeps the letter centred, whatever the font's metrics.
+  // DIN Condensed capitals fill the top 71% of the line and the bottom 29%
+  // is empty descender space, so a centred line leaves the letter high.
+  // Padding the top by that empty space centres the capital itself.
+  const fontSize = size * 0.72;
   const box = parent.addStack();
   box.size = new Size(size, size);
   box.backgroundColor = accent;
   box.centerAlignContent();
+  box.setPadding(fontSize * 0.29, 0, 0, 0);
   box.addSpacer();
   const letter = box.addText(((sender && sender.name) || "?").charAt(0).toUpperCase());
-  letter.font = new Font(TITLE_FONT, size * 0.72);
+  letter.font = new Font(TITLE_FONT, fontSize);
   letter.textColor = WHITE;
   box.addSpacer();
 }

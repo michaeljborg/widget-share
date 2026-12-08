@@ -29,9 +29,8 @@
   .screen { background: radial-gradient(circle at 20% 10%, #5a3d8a, transparent 60%),
                         radial-gradient(circle at 90% 80%, #1f6f8b, transparent 55%), #1a1530;
             border-radius: 28px; padding: 22px; transform-origin: top left; }
-  .grid { display: grid; grid-template-columns: 158px 158px; gap: 22px; width: 338px; }
+  .grid { width: 338px; }
   .slot { position: relative; }
-  .slot.medium { grid-column: span 2; }
   .slot .sc-widget { border-radius: 22px; box-shadow: 0 6px 24px rgba(0,0,0,.35); cursor: pointer; }
   .slot .name { text-align: center; font-size: 11px; color: rgba(255,255,255,.75); margin-top: 6px; }
   .error { width: 100%; height: 100%; border-radius: 22px; background: #3a1020; color: #ffb3c1; padding: 12px;
@@ -98,12 +97,10 @@
 
 <main>
   <section class="panel">
-    <h2>Home screen widgets (actual iPhone point sizes)</h2>
+    <h2>Home screen widget (actual iPhone point size)</h2>
     <div id="zoomWidgets">
       <div class="screen">
         <div class="grid">
-          <div class="slot small" data-family="small"></div>
-          <div></div>
           <div class="slot medium" data-family="medium"></div>
         </div>
       </div>

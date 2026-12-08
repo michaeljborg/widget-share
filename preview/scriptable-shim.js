@@ -173,6 +173,17 @@ function toDataURL(image, type) {
   return canvas.toDataURL(type, 0.9);
 }
 
+// Records path commands and replays them on a canvas.
+export class Path {
+  constructor() { this._ops = []; }
+  move(p) { this._ops.push((x) => x.moveTo(p.x, p.y)); }
+  addLine(p) { this._ops.push((x) => x.lineTo(p.x, p.y)); }
+  addRect(r) { this._ops.push((x) => x.rect(r.x, r.y, r.width, r.height)); }
+  addRoundedRect(r, cw, ch) { this._ops.push((x) => x.roundRect(r.x, r.y, r.width, r.height, Math.min(cw, ch))); }
+  addEllipse(r) { this._ops.push((x) => { x.moveTo(r.x + r.width, r.y + r.height / 2); x.ellipse(r.x + r.width / 2, r.y + r.height / 2, r.width / 2, r.height / 2, 0, 0, Math.PI * 2); }); }
+  closeSubpath() { this._ops.push((x) => x.closePath()); }
+}
+
 export class DrawContext {
   constructor() {
     this.size = new Size(200, 200);
@@ -213,6 +224,9 @@ export class DrawContext {
       x.restore();
     });
   }
+  addPath(path) { this._push((x) => { x.beginPath(); for (const op of path._ops) op(x); }); }
+  fillPath() { this._push((x) => x.fill()); }
+  strokePath() { this._push((x) => x.stroke()); }
   drawImageInRect(img, r) { this._push((x) => x.drawImage(img._el, r.x, r.y, r.width, r.height)); }
   drawImageAtPoint(img, p) { this._push((x) => x.drawImage(img._el, p.x, p.y)); }
   getImage() {
@@ -392,6 +406,8 @@ function renderStack(stack, parentHorizontal, fitList) {
   if (stack.size.height > 0) Object.assign(node.style, { height: `${stack.size.height}px`, flexShrink: "0" });
   applyBox(node, stack);
   if (parentHorizontal !== null) sizeInParent(node, stack, parentHorizontal);
+  // Like iOS, a stack is never wider than the column it sits in.
+  if (parentHorizontal === false) node.style.maxWidth = "100%";
   if (stack._isRoot) node.style.overflow = "hidden";
 
   for (const child of stack._children) {
@@ -440,6 +456,7 @@ function renderText(t, fitList) {
     opacity: String(t.textOpacity),
     textAlign: t._align,
     flexShrink: "1",
+    maxWidth: "100%",
     whiteSpace: "pre-wrap", // keep spaces like iOS does
     overflowWrap: "break-word",
   });
@@ -458,7 +475,7 @@ function renderText(t, fitList) {
     });
   }
   node.textContent = t.text;
-  if (t.minimumScaleFactor < 1) fitList.push({ node, size, min: size * t.minimumScaleFactor });
+  if (t.minimumScaleFactor < 1) fitList.push({ node, size, min: size * t.minimumScaleFactor, oneLine: t.lineLimit === 1 });
   return node;
 }
 
@@ -484,9 +501,21 @@ function renderImage(w) {
 
 // minimumScaleFactor: shrink text until it fits, down to the minimum.
 function fitText(list) {
-  for (const { node, size, min } of list) {
+  for (const { node, size, min, oneLine } of list) {
     let s = size;
-    const overflows = () => node.scrollWidth > node.clientWidth + 0.5 || node.scrollHeight > node.clientHeight + 0.5;
+    // Glyphs in some fonts (Avenir Next) poke a pixel past their line box, so
+    // a hidden extra line only counts if it is at least half a line tall.
+    // One-line text can only overflow sideways.
+    const overflows = () => {
+      if (oneLine) {
+        // Measure the text itself: scrollWidth rounds away sub-pixel overflow.
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect().width > node.getBoundingClientRect().width + 0.01;
+      }
+      if (node.scrollWidth > node.clientWidth) return true;
+      return node.scrollHeight > node.clientHeight + s * 0.6;
+    };
     while (overflows() && s > min) {
       s = Math.max(min, s - size * 0.02);
       node.style.fontSize = `${s}px`;
@@ -591,7 +620,7 @@ export function createRuntime(opts) {
   };
 
   return {
-    Size, Point, Rect, Color, Font, LinearGradient, DrawContext, Data,
+    Size, Point, Rect, Color, Font, LinearGradient, DrawContext, Path, Data,
     Image: ScriptableImage,
     ListWidget: class extends ListWidget {
       constructor() { super(opts.widgetHooks); }

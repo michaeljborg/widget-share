@@ -1,11 +1,10 @@
 import { createRuntime, Font, renderWidget, runScript, ScriptableImage } from "./scriptable-shim.js";
 
-// iPhone 15/16 Pro widget sizes, in points.
+// iPhone 15/16 Pro medium widget size, in points.
 const SIZES = {
-  small: { width: 158, height: 158 },
   medium: { width: 338, height: 158 },
 };
-const LIMITS = { title: 30, description: 120 };
+const LIMITS = { title: 30, description: 80 };
 const API_BASE = "https://preview.local";
 const STORE = "widget-share-preview";
 
@@ -186,7 +185,7 @@ async function runCompose() {
     // "Keep current picture" is chosen automatically; use the Picture
     // control on the left to change it.
     onAlert: async (alert) => (alert.title === "Mission picture" ? 0 : -1),
-    pickPhoto: async () => (state.avatar ? ScriptableImage.load(`data:image/jpeg;base64,${state.avatar}`) : null),
+    pickPhoto: async () => (state.avatar ? ScriptableImage.load(dataUrl(state.avatar)) : null),
     webView: {
       load: (html) =>
         new Promise((resolve) => {
@@ -228,7 +227,7 @@ function syncControls() {
   $("description").value = state.description;
   for (const r of document.querySelectorAll("input[name=scheme]")) r.checked = r.value === state.scheme;
   $("avatarPreview").src = state.avatar
-    ? `data:image/jpeg;base64,${state.avatar}`
+    ? dataUrl(state.avatar)
     : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
   $("zoom").value = state.zoom;
   $("zoomWidgets").style.zoom = state.zoom;
@@ -266,7 +265,7 @@ $("avatarPick").onclick = () => $("avatarFile").click();
 $("avatarFile").onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
-  state.avatar = await squareJpegBase64(file, 240);
+  state.avatar = await squarePngBase64(file, 180);
   save();
   syncControls();
   renderWidgets();
@@ -289,8 +288,8 @@ $("reset").onclick = () => {
 $("restartCompose").onclick = () => runCompose();
 $("closeSheet").onclick = () => closeSheet();
 
-// Same crop/shrink as send-mission does on the phone.
-async function squareJpegBase64(file, size) {
+// Same crop/shrink as send-mission does on the phone. PNG keeps transparency.
+async function squarePngBase64(file, size) {
   const bitmap = await createImageBitmap(file);
   const side = Math.min(bitmap.width, bitmap.height);
   const canvas = document.createElement("canvas");
@@ -298,7 +297,11 @@ async function squareJpegBase64(file, size) {
   canvas
     .getContext("2d")
     .drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
-  return canvas.toDataURL("image/jpeg", 0.85).split(",")[1];
+  return canvas.toDataURL("image/png").split(",")[1];
+}
+
+function dataUrl(b64) {
+  return `data:image/${b64.startsWith("iVBOR") ? "png" : "jpeg"};base64,${b64}`;
 }
 
 // ---------- Live reload ----------
