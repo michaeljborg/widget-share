@@ -1,0 +1,18 @@
+{
+  "name": "widget-share",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.js",
+    "user:create": "node --env-file-if-exists=.env scripts/create-user.js",
+    "dev": "node --env-file-if-exists=.env scripts/dev-server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "postgres": "^4.2.0"
+  }
+}
