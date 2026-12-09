@@ -1,9 +1,10 @@
 // Runs the API locally the way Vercel would. Usage: npm run dev
 import { createServer } from "node:http";
 import * as latest from "../api/latest.js";
+import * as pictures from "../api/pictures.js";
 import * as send from "../api/send.js";
 
-const routes = { "/api/latest": latest, "/api/send": send };
+const routes = { "/api/latest": latest, "/api/pictures": pictures, "/api/send": send };
 const port = Number(process.env.PORT) || 3000;
 
 createServer(async (req, res) => {

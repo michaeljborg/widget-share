@@ -34,3 +34,14 @@ create table if not exists missions (
 
 create index if not exists missions_group_latest
   on missions (group_id, created_at desc, id desc);
+
+-- The group's recently used pictures, shared by its members in the send
+-- form. Each picture is kept once (by its SHA-256) and the newest 5 stay.
+create table if not exists pictures (
+  id       serial primary key,
+  group_id integer not null references friend_groups(id) on delete cascade,
+  image    bytea not null,
+  sha256   text not null,
+  used_at  timestamptz not null default now(),
+  unique (group_id, sha256)
+);

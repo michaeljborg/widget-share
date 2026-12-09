@@ -65,9 +65,16 @@ class TestRequest {
       this.response = { statusCode: 200 };
       return { me: state.me, mission: state.mission };
     }
+    if (this.method === "GET" && path === "/api/pictures") {
+      this.response = { statusCode: 200 };
+      return { pictures: state.pictures || [] };
+    }
     if (this.method === "POST" && path === "/api/send") {
       const body = JSON.parse(this.body || "{}");
-      if (body.avatar) state.me.avatar = body.avatar;
+      if (body.avatar) {
+        state.me.avatar = body.avatar;
+        state.pictures = [body.avatar, ...(state.pictures || []).filter((p) => p !== body.avatar)].slice(0, 5);
+      }
       state.mission = {
         id: Date.now(),
         title: body.title,

@@ -18,8 +18,7 @@ const ACCENTS = { pink: "#F947AE", blue: "#4CB4FF" };
 const ACCENTS_DARK = { pink: "#C23788", blue: "#3B8CC7" };
 const TAGLINE = "will appreciate this";
 const AVATAR_SIZE = 180; // px, square: 3x the widget's 38pt picture, with room to spare
-const RECENT_FILE = "widget-share-pictures.json"; // your last pictures, on this phone
-const RECENT_MAX = 5;
+const RECENT_MAX = 5; // pictures shown: your group's last 5, shared on the server
 // Same background picture and shade as mission-card
 const BACKGROUND_PATH = "/background.jpg";
 const BACKGROUND_SAVED = "widget-share-background-v1.jpg";
@@ -90,26 +89,13 @@ function squarePng(img) {
 }
 
 // ---------- Recent pictures ----------
-// Your last RECENT_MAX pictures (base64), newest first, kept on this phone.
-function recentPath() {
-  const fm = FileManager.local();
-  return fm.joinPath(fm.documentsDirectory(), RECENT_FILE);
-}
-
-function loadRecent(current) {
-  let list = [];
-  try {
-    const fm = FileManager.local();
-    if (fm.fileExists(recentPath())) list = JSON.parse(fm.readString(recentPath()));
-  } catch (e) {}
-  // The picture the server has for you always comes first.
-  return current ? withFirst(list, current) : list;
-}
-
-function saveRecent(list) {
-  try {
-    FileManager.local().writeString(recentPath(), JSON.stringify(list));
-  } catch (e) {}
+// The last RECENT_MAX pictures either of you sent (base64), newest first,
+// kept on the server so you both can reuse them. Your current picture
+// comes first. A newly picked one is shared once you send it.
+async function loadPictures(me) {
+  const res = await api(settings, "GET", "/api/pictures");
+  const shared = res.ok && Array.isArray(res.data.pictures) ? res.data.pictures : [];
+  return me.avatar ? withFirst(shared, me.avatar) : shared.slice(0, RECENT_MAX);
 }
 
 function withFirst(list, picture) {
@@ -159,11 +145,12 @@ function shrinkJpeg(img, maxWidth) {
 // or "settings". Picture choices happen inside the form.
 async function compose(me) {
   const scheme = Keychain.contains(KEY_SCHEME) ? Keychain.get(KEY_SCHEME) : "pink";
-  let pictures = loadRecent(me.avatar);
-  saveRecent(pictures);
+  let pictures = await loadPictures(me);
   const wv = new WebView();
   const background = await loadBackground();
-  await wv.loadHTML(formHtml({ name: me.name, scheme, pictures, background }));
+  // Starts on your current picture, or on your initial if you have none yet.
+  const picture = me.avatar ? 0 : null;
+  await wv.loadHTML(formHtml({ name: me.name, scheme, pictures, picture, background }));
 
   const closed = wv.present(false).then(() => ({ action: "closed" }));
   while (true) {
@@ -179,10 +166,7 @@ async function compose(me) {
       try {
         img = await Photos.fromLibrary();
       } catch (e) {} // picker dismissed
-      if (img) {
-        pictures = withFirst(pictures, squarePng(img));
-        saveRecent(pictures);
-      }
+      if (img) pictures = withFirst(pictures, squarePng(img));
       await wv.evaluateJavaScript(`setPictures(${JSON.stringify(pictures)}, ${img ? 0 : "null"})`);
       continue;
     }
@@ -204,10 +188,7 @@ async function compose(me) {
     });
     if (res.ok) {
       Keychain.set(KEY_SCHEME, result.scheme);
-      if (chosen) {
-        me.avatar = chosen;
-        saveRecent(withFirst(pictures, chosen));
-      }
+      if (chosen) me.avatar = chosen;
       await wv.evaluateJavaScript(`showResult(true, ${JSON.stringify("Sent! Swipe down to close.")})`);
       await closed;
       return;
@@ -349,9 +330,11 @@ function formHtml(initial) {
   }
   const imageUrl = (b64) => "url(data:image/" + (b64.startsWith("iVBOR") ? "png" : "jpeg") + ";base64," + b64 + ")";
 
-  // Pictures: a "+" tile to add a new one, then your recent ones, newest first.
+  // Pictures: a "+" tile to add a new one, your initial if you have no picture
+  // yet, then the group's recent ones (yours first).
   let pictures = D.pictures || [];
-  let picture = pictures.length ? 0 : null; // index of the chosen picture
+  let picture = D.picture; // index of the chosen picture, or null for your initial
+  const offerInitial = D.picture === null;
 
   function renderPictures() {
     const row = $("pictures");
@@ -362,10 +345,13 @@ function formHtml(initial) {
     add.setAttribute("aria-label", "New picture");
     add.addEventListener("click", () => act({ action: "newPicture" }));
     row.append(add);
-    if (!pictures.length) {
+    if (offerInitial) {
       const none = document.createElement("button");
-      none.className = "none din on";
+      none.className = "none din";
+      none.classList.toggle("on", picture === null);
       none.textContent = initial;
+      none.setAttribute("aria-label", "No picture");
+      none.addEventListener("click", () => { picture = null; renderPictures(); render(); });
       row.append(none);
     }
     pictures.forEach((b64, i) => {
@@ -391,7 +377,6 @@ function formHtml(initial) {
   window.setPictures = (list, chosen) => {
     pictures = list;
     if (chosen !== null) picture = chosen;
-    if (picture === null && pictures.length) picture = 0;
     renderPictures();
     setStatus("", false);
   };

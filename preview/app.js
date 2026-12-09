@@ -8,8 +8,7 @@ const LIMITS = { title: 20, description: 80 };
 const API_BASE = "https://preview.local";
 const STORE = "widget-share-preview";
 
-// Files the scripts save on the "phone" (e.g. recent pictures), kept
-// between runs and reloads.
+// Files the scripts save on the "phone", kept between runs and reloads.
 const FILES_KEY = "widget-share-preview-files";
 const phoneFiles = new Map(JSON.parse(localStorage.getItem(FILES_KEY) || "[]"));
 const setFile = phoneFiles.set.bind(phoneFiles);
@@ -31,6 +30,7 @@ const SAMPLE = {
   description: "Remember that cute, weird little thing Riley mentioned and buy it for her",
   scheme: "pink",
   avatar: null, // base64 JPEG/PNG
+  pictures: [], // the group's shared recent pictures, newest first
   zoom: 1.5,
 };
 
@@ -81,6 +81,9 @@ async function fakeApi(method, path, body, { online = false } = {}) {
   if (method === "GET" && path === "/background.jpg") {
     return backgroundPicture ? { status: 200, image: backgroundPicture } : { status: 404, json: { error: "Not found" } };
   }
+  if (method === "GET" && path === "/api/pictures") {
+    return { status: 200, json: { pictures: state.pictures || [] } };
+  }
   if (method === "GET" && path === "/api/latest") {
     return { status: 200, json: { me: me(), mission: mode === "empty" ? null : mission() } };
   }
@@ -97,7 +100,7 @@ async function fakeApi(method, path, body, { online = false } = {}) {
     if (Object.keys(details).length) return { status: 400, json: { error: "Invalid mission", details } };
 
     Object.assign(state, { title, description, scheme: body.scheme, mode: "mission" });
-    if (body.avatar) state.avatar = body.avatar;
+    if (body.avatar) share(body.avatar);
     save();
     syncControls();
     renderWidgets();
@@ -105,6 +108,12 @@ async function fakeApi(method, path, body, { online = false } = {}) {
     return { status: 201, json: { mission: mission() } };
   }
   return { status: 404, json: { error: "Not found" } };
+}
+
+// Like the server: the picture becomes yours and joins the shared ones.
+function share(avatar) {
+  state.avatar = avatar;
+  state.pictures = [avatar, ...(state.pictures || []).filter((p) => p !== avatar)].slice(0, 5);
 }
 
 function keychainFor(mode) {
@@ -295,7 +304,7 @@ $("avatarPick").onclick = () => $("avatarFile").click();
 $("avatarFile").onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
-  state.avatar = await squarePngBase64(file, 180);
+  share(await squarePngBase64(file, 180));
   save();
   syncControls();
   renderWidgets();
@@ -310,7 +319,7 @@ $("avatarClear").onclick = () => {
 };
 $("reset").onclick = () => {
   state = { ...SAMPLE, zoom: state.zoom };
-  phoneFiles.clear(); // forget recent pictures too
+  phoneFiles.clear(); // forget files saved on the "phone" too
   localStorage.removeItem(FILES_KEY);
   save();
   syncControls();

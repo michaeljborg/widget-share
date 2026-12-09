@@ -44,6 +44,9 @@ function fakeSql(db) {
       db.users.find((u) => u.id === values[1]).avatar = values[0];
       return [];
     }
+    if (text.includes("insert into pictures") || text.includes("delete from pictures")) {
+      return []; // shared pictures: covered by the API tests against real Postgres
+    }
     if (text.includes("insert into missions")) {
       const [group_id, sender_id, title, description, scheme] = values;
       const row = { id: db.missions.length + 1, group_id, sender_id, title, description, scheme, created_at: new Date() };
