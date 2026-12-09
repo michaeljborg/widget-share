@@ -27,13 +27,15 @@ scripts/      Setup commands and a local dev server
 scriptable/   mission-card.js and send-mission.js (go on each iPhone),
               widget-share-test.js (try the UI on a phone without a server)
 test/         Tests (npm test)
+vercel.json   Vercel settings: the API's region
 ```
 
 ## Setup
 
 ### 1. Database (Neon)
 
-1. Create a new Neon project (or a separate database) just for this app.
+1. In your own Neon account (neon.tech), create a new project just for this app in **AWS US East 2 (Ohio)**. `vercel.json` runs the API in Vercel's Cleveland region (`cle1`) to sit next to it; if you pick another Neon region, change `regions` in `vercel.json` to the nearest Vercel region.
+   Don't add Neon from Vercel's Marketplace instead: that puts the database in a separate Vercel-managed Neon organisation that you can only open through Vercel and can't move projects in or out of.
 2. Copy its **pooled** connection string. The host contains `-pooler`.
 3. Create the tables from this repo (needs Node 22 or later):
    ```sh
@@ -55,10 +57,10 @@ Names are set here and show in "+♥ <name> will appreciate this". Both people g
 
 ### 3. API (Vercel)
 
-1. Import this GitHub repo as a new Vercel project. No build settings are needed.
-2. Add the environment variable `DATABASE_URL` with the same pooled Neon connection string.
-3. Deploy, and note the URL (e.g. `https://widget-share.vercel.app`).
-4. Check it: opening `https://<your-app>/background.jpg` in a browser should show the map picture.
+1. Import this GitHub repo as a new Vercel project. No build settings are needed. If Vercel can't see the repo, give its GitHub app access under GitHub → Settings → Applications → Vercel → Configure.
+2. Add the environment variable `DATABASE_URL` with the same pooled Neon connection string, for Production, Preview and Development.
+3. Deploy (every push to `main` deploys), and note the project's production URL (e.g. `https://widget-share.vercel.app`). Use that URL on the phones, not a single deployment's URL: those sit behind Vercel's login by default.
+4. Check it: opening `https://<your-app>/background.jpg` in a browser should show the map picture, and `https://<your-app>/api/latest` should answer `{"error":"Invalid or missing token"}`.
 
 ### 4. Each iPhone
 
