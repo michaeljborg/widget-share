@@ -22,7 +22,7 @@ No Apple developer account is needed.
 api/          Vercel functions: GET /api/latest, GET /api/pictures, POST /api/send
 lib/          Shared server code (database, auth, validation)
 public/       Static files served by Vercel (the card's background picture)
-db/schema.sql Tables: users, friend_groups, group_members, missions
+db/schema.sql Tables: users, friend_groups, group_members, missions, pictures
 scripts/      Setup commands and a local dev server
 scriptable/   mission-card.js and send-mission.js (go on each iPhone),
               widget-share-test.js (try the UI on a phone without a server)
@@ -53,7 +53,7 @@ npm run user:create -- --name "Jordan"
 npm run user:create -- --name "Riley"
 ```
 
-Names are set here and show in "+♥ <name> will appreciate this". Both people go into the same group (`main`), so they see each other's missions. Send each person their token privately.
+Names are set here and show in "+♥ <name> will appreciate this". Both people go into the same group (`main`), so they see each other's missions. Send each person their token privately, and have them keep it somewhere safe, such as a password manager: the server only stores a hash of it, so it can't be shown again, and they'll need it to set up a new phone.
 
 ### 3. API (Vercel)
 
@@ -64,22 +64,64 @@ Names are set here and show in "+♥ <name> will appreciate this". Both people g
 
 ### 4. Each iPhone
 
-1. Install **Scriptable** from the App Store.
-2. Create two scripts named exactly `mission-card` and `send-mission`, and paste in the matching files from `scriptable/`.
-3. Run `send-mission` once, then enter the Vercel URL and your token.
-4. Add a **Medium** Scriptable widget to the home screen (the only size the card is built for). Long-press it → **Edit Widget** → Script: `mission-card`.
+Follow [Setting up an iPhone](#setting-up-an-iphone) on each person's phone.
 
-The card's background picture (`public/background.jpg`) is downloaded from your server the first time and kept on the phone.
+## Setting up an iPhone
 
-Tapping the widget opens `send-mission`. Tapping the ↻ at its top right reloads the widget in place with the latest mission (needs Scriptable 1.8.1 or later and iOS 17 or later). To change the URL or token later, tap **Connection settings** at the bottom of the form.
+Use this for a new person, or when someone gets a new phone. It takes about five minutes.
 
-If you added the `widget-share-test` script and widget while trying things out, you can delete them now.
+### What you need
+
+- An iPhone with **iOS 17 or later** (older versions work, but without the ↻ refresh button).
+- The **server URL**: the Vercel project's production URL, such as `https://widget-share.vercel.app`. Find it in Vercel → the project → **Domains**.
+- **Your personal token**, from `npm run user:create` (see [step 2 of Setup](#2-people)). Someone with a new phone uses the same token as before; see [Lost token](#lost-token) if it's gone.
+
+### Steps
+
+1. **Install Scriptable** from the App Store, or update it: the ↻ needs version 1.8.1 or later.
+2. **Add the widget script.**
+   1. On the iPhone, open [`mission-card.js` on GitHub (raw)](https://raw.githubusercontent.com/michaeljborg/widget-share/main/scriptable/mission-card.js) in Safari. Long-press the text, tap **Select All**, then **Copy**.
+   2. In Scriptable, tap **+** at the top right, paste, and tap the title at the top to rename the script to exactly `mission-card`. Tap **Done**.
+3. **Add the send form script** the same way, from [`send-mission.js` (raw)](https://raw.githubusercontent.com/michaeljborg/widget-share/main/scriptable/send-mission.js), named exactly `send-mission`. The widget opens it by that name.
+4. **Connect.** Tap `send-mission` to run it. Enter the server URL and your token, and tap **Save**. The form opens, which means it worked; swipe it down to close it.
+5. **Add the widget.** On the home screen, long-press an empty spot, tap **Edit** → **Add Widget**, search for **Scriptable**, choose the **Medium** size (the only size the card is built for) and tap **Add Widget**.
+6. **Point it at the script.** Long-press the new widget → **Edit Widget** → **Script** → `mission-card`. Leave **When Interacting** as it is: the card handles taps itself.
+
+### Check it works
+
+- The widget shows the latest mission, or "No missions yet" for a new group. The first time, it downloads the card's background picture from the server and keeps it on the phone.
+- Tapping the ↻ at the top right reloads the card in place. Tapping anywhere else opens the send form.
+
+If the card shows a notice instead:
+
+| Notice | What to do |
+|---|---|
+| Demo · tap to set up | `send-mission` hasn't been connected yet: tap the widget and enter the URL and token. |
+| Token rejected · tap to fix | The token is wrong or was mistyped. Tap the widget: the form says so and asks for the URL and token again. |
+| Can't reach server / Offline · showing last mission | No internet, or the URL is wrong. Tap the widget: if the server can't be reached, the form asks for the URL and token again. |
+| Use a medium widget for missions | The widget is the wrong size. Remove it and add a **Medium** one. |
+
+If tapping the widget opens Scriptable but not the form, check the send form script is named exactly `send-mission`. If there's no ↻, update Scriptable and iOS.
+
+### Updating the scripts
+
+When the scripts change on GitHub, repeat steps 2 and 3, pasting over the whole existing script instead of making a new one. Then long-press the widget → **Edit Widget** and choose `mission-card` again, so it redraws straight away.
+
+### Lost token
+
+There's no way to show a token again, and no reset command yet. To get going again, create a new account with the same name: `npm run user:create -- --name "Riley"`. It joins the same group, so missions carry on; the old account just goes unused. If a phone was lost or stolen, though, its old token still works until that user is removed from the database.
+
+### Cleaning up
+
+If you added the `widget-share-test` script and widget while trying things out, delete them.
 
 ## Sending a mission
 
-1. Choose a picture: tap **+** to pick a new one from Photos, or tap one of the last 5 pictures either of you sent (shared between you, with yours first). Pictures with a transparent background, such as a cut-out from Photos, get the theme colour behind them.
+1. Choose a picture: tap **+** to pick a new one from Photos, or tap one of the last 5 pictures either of you sent (shared between you, with yours first). Pictures are cropped to a square: wide ones from the centre, tall ones from the top, so a person's head stays in. Pictures with a transparent background, such as a cut-out from Photos, get the theme colour behind them.
 2. Fill in the title (up to 20 characters) and description (up to 80), and choose pink or blue.
-3. Tap **Send**. Both widgets show it at their next refresh.
+3. Tap **Send**. Both widgets show it at their next refresh, or straight away if you tap the widget's ↻.
+
+To change the URL or token later, tap **Connection settings** at the bottom of the form.
 
 ## UI preview (no phone needed)
 
@@ -127,5 +169,5 @@ Widgets ask `/api/latest` dozens of times a day, but missions change only a few 
 
 ## Limits
 
-- iOS decides when widgets refresh. Apple gives a widget that's viewed often about 40–70 refreshes a day, roughly every 15–60 minutes, so a new mission isn't instant: tap the widget's ↻ to check sooner. Nothing can push it to the other phone sooner: that needs an Apple developer account.
+- iOS decides when widgets refresh. Apple gives a widget that's viewed often about 40–70 refreshes a day, roughly every 15–60 minutes, so a new mission isn't instant: tap the widget's ↻ to check sooner. A script can't make a widget refresh on its own, and the server can't push an update to the other phone: that needs a native app and an Apple developer account, and iOS rations even those pushes.
 - Tapping the widget opens the Scriptable app (widgets can't have text fields).
