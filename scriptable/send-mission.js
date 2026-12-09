@@ -157,7 +157,8 @@ async function compose(me) {
     // Waits until the page calls completion() or the sheet closes.
     const result = await Promise.race([
       closed,
-      wv.evaluateJavaScript("window.onAction = (data) => completion(data);", true),
+      // Ends in "0": iOS fails if the code's last value is a function.
+      wv.evaluateJavaScript("window.onAction = (data) => completion(data); 0", true),
     ]);
     if (!result || result.action === "closed") return;
 

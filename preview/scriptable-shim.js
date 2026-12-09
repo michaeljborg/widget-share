@@ -601,10 +601,21 @@ export function createRuntime(opts) {
     }
     async evaluateJavaScript(js, useCallback = false) {
       const win = this._frame.contentWindow;
-      if (!useCallback) return win.eval(js);
-      return new Promise((resolve) => {
+      // Like iOS: the code's last value must be something it can return.
+      const checked = (value) => {
+        if (typeof value === "function" || typeof value === "symbol" || value instanceof win.Promise) {
+          throw new Error("Failed evaluating JavaScript with error: JavaScript execution returned a result of an unsupported type");
+        }
+        return value;
+      };
+      if (!useCallback) return checked(win.eval(js));
+      return new Promise((resolve, reject) => {
         win.completion = resolve;
-        win.eval(js);
+        try {
+          checked(win.eval(js));
+        } catch (err) {
+          reject(err);
+        }
       });
     }
   }
