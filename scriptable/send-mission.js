@@ -273,8 +273,11 @@ function formHtml(initial) {
   .avatar { width: 38px; height: 38px; background: var(--accent) center/cover no-repeat; background-origin: border-box; display: grid; border: 2px solid var(--accent);
             place-items: center; font-size: 27px; line-height: 1; padding-top: 8px; flex: none; }
   .avatar.photo { background-color: var(--accent-dark); } /* shows through transparent pictures */
-  .title { font-size: 30px; line-height: 1; padding-top: 9px; text-transform: uppercase;
+  .title { font-size: 30px; line-height: 1; padding-top: 9px; text-transform: uppercase; min-width: 0;
            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* The widget's ↻ (see addRefresh in mission-card); only for show here. */
+  .refresh { margin-left: auto; width: 28px; flex: none; text-align: center;
+             color: rgba(248, 246, 250, .5); font: 500 17px -apple-system, system-ui, sans-serif; }
   .tag { display: flex; align-items: center; font-size: 15px; margin-bottom: 8px; }
   .tag .plus { color: var(--accent); font: 600 12px -apple-system, system-ui, sans-serif; margin-right: 1px; }
   .tag .heart { color: var(--accent); font-size: 17px; margin-right: 7px; }
@@ -313,7 +316,7 @@ function formHtml(initial) {
 <body>
   <div class="card">
     <svg class="bar" aria-hidden="true"><path id="barPath"/></svg>
-    <div class="head"><div class="avatar din" id="pAvatar"></div><div class="title din" id="pTitle"></div></div>
+    <div class="head"><div class="avatar din" id="pAvatar"></div><div class="title din" id="pTitle"></div><span class="refresh" aria-hidden="true">&#8635;</span></div>
     <div class="tag"><span class="plus">+</span><span class="heart">&#9829;&#xFE0E;</span><span id="pName"></span></div>
     <div class="desc" id="pDesc"></div>
   </div>

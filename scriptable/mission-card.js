@@ -29,7 +29,8 @@ const TITLE_FONT = "DINCondensed-Bold";
 const TAG_FONT = "AvenirNext-Medium";
 const BODY_FONT = "AvenirNext-Regular";
 // Card sizes in points (medium widget)
-const SZ = { pad: 16, avatar: 38, title: 30, tag: 15, plus: 12, heart: 17, body: 16, gapHead: 12, gapTag: 8 };
+const SZ = { pad: 16, avatar: 38, title: 30, tag: 15, plus: 12, heart: 17, body: 16, gapHead: 12, gapTag: 8, refresh: 17, refreshBox: 28 };
+const REFRESH = "↻"; // top-right tap target: reloads the widget in place
 // Top bar: widget corner radius, navy gap from the edge, bar thickness (pt)
 const FRAME = { radius: 22, gap: 3, thickness: 4 };
 // Background picture, shown faintly under the navy: public/background.jpg in
@@ -148,6 +149,7 @@ function buildCard({ mission: m, notice, empty }) {
   title.lineLimit = 1;
   title.minimumScaleFactor = 0.6;
   head.addSpacer();
+  addRefresh(head);
 
   content.addSpacer(SZ.gapHead);
 
@@ -188,6 +190,25 @@ function buildCard({ mission: m, notice, empty }) {
 
   w.addSpacer(); // keep content pinned to the top
   return w;
+}
+
+// A muted ↻ at the end of the header. Tapping it reloads the widget in place
+// with the latest mission, without opening Scriptable (Scriptable 1.8.1+ on
+// iOS 17+; iOS doesn't count these reloads against the widget's budget). The
+// rest of the card still opens send-mission. Older versions get no ↻ rather
+// than one that does nothing.
+function addRefresh(parent) {
+  if (typeof parent.setAction !== "function") return;
+  const box = parent.addStack();
+  box.size = new Size(SZ.refreshBox, SZ.refreshBox);
+  box.centerAlignContent();
+  box.addSpacer();
+  const icon = box.addText(REFRESH);
+  icon.font = Font.mediumSystemFont(SZ.refresh);
+  icon.textColor = MUTED;
+  box.addSpacer();
+  // The reload runs this script again, which fetches the latest mission.
+  box.setAction("Refresh", { id: "refresh" });
 }
 
 // Shown if the script is put in any widget size other than medium.

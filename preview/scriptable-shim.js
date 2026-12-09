@@ -322,6 +322,8 @@ export class WidgetStack {
   addImage(image) { const i = new WidgetImage(image); this._children.push(i); return i; }
   addStack() { const s = new WidgetStack(true); this._children.push(s); return s; }
   addSpacer(length) { const s = new WidgetSpacer(length); this._children.push(s); return s; }
+  // Scriptable 1.8.1+: tapping the stack runs a widget action (a reload).
+  setAction(title, options) { this._action = { title, id: options?.id }; }
   setPadding(top, leading, bottom, trailing) { this._padding = [top, leading, bottom, trailing]; }
   useDefaultPadding() { this._padding = null; }
   layoutHorizontally() { this._horizontal = true; }
@@ -408,6 +410,12 @@ function renderStack(stack, parentHorizontal, fitList) {
   if (stack.size.width > 0) Object.assign(node.style, { width: `${stack.size.width}px`, flexShrink: "0" });
   if (stack.size.height > 0) Object.assign(node.style, { height: `${stack.size.height}px`, flexShrink: "0" });
   applyBox(node, stack);
+  if (stack._action) {
+    // The preview page reloads the widget when this is clicked.
+    node.dataset.widgetAction = stack._action.id || "";
+    node.title = stack._action.title || "";
+    node.style.cursor = "pointer";
+  }
   if (parentHorizontal !== null) sizeInParent(node, stack, parentHorizontal);
   // Like iOS, a stack is never wider than the column it sits in.
   if (parentHorizontal === false) node.style.maxWidth = "100%";

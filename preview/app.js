@@ -177,7 +177,15 @@ async function renderSlot(slot, source, isCurrent) {
       if (!isCurrent()) return;
       const node = renderWidget(widget, size);
       node.title = widget.url ? `Tap opens: ${widget.url}` : "";
-      node.onclick = () => {
+      node.onclick = (e) => {
+        // Like iOS: a widget action (the ↻) reloads the widget in place and
+        // takes precedence over the widget's URL.
+        const action = e.target.closest("[data-widget-action]");
+        if (action) {
+          toast(`Widget action "${action.dataset.widgetAction}": reloading`);
+          renderWidgets();
+          return;
+        }
         if (widget.url) {
           toast(`Tap → ${decodeURIComponent(widget.url)}`);
           runCompose();
