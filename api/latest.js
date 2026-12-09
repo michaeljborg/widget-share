@@ -2,4 +2,4 @@
 import { json, withUser } from "../lib/http.js";
 import { getLatest } from "../lib/missions.js";
 
-export const GET = withUser(async ({ sql, user }) => json(200, await getLatest(sql, user)));
+export const GET = withUser(async ({ sql, cache, user }) => json(200, await getLatest(sql, cache, user)));

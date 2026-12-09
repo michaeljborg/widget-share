@@ -3,7 +3,7 @@
 import { HttpError, json, withUser } from "../lib/http.js";
 import { sendMission, validateMission } from "../lib/missions.js";
 
-export const POST = withUser(async ({ request, sql, user }) => {
+export const POST = withUser(async ({ request, sql, cache, user }) => {
   let body;
   try {
     body = await request.json();
@@ -11,5 +11,5 @@ export const POST = withUser(async ({ request, sql, user }) => {
     throw new HttpError(400, "Body must be valid JSON");
   }
   const input = validateMission(body);
-  return json(201, { mission: await sendMission(sql, user, input) });
+  return json(201, { mission: await sendMission(sql, cache, user, input) });
 });
