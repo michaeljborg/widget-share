@@ -29,6 +29,7 @@ Two friends (Jordan and Riley) send each other "mission card" messages that show
 - To test on a phone without a server, use `scriptable/widget-share-test.js`. It runs the scripts from GitHub `main`, so push first.
 - Pitfalls:
   - Scriptable runs the script top to bottom, so constants must be defined above the main code that uses them. Otherwise you get "Cannot access X before initialization".
+  - In the send form, the page reports taps by opening `widgetshare://action?<json>` links that `shouldAllowRequest` catches. Don't wait on a presented WebView with `evaluateJavaScript(code, true)`: on iOS that blanks the page if it starts before the sheet finishes opening. Code passed to `evaluateJavaScript` must not end on a function value either, or iOS rejects it.
   - DIN Condensed capitals sit in the top 71% of their line box. Pad the top by 0.29 × the font size to centre them.
 
 ## Conventions
