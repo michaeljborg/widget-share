@@ -122,7 +122,9 @@ All requests need the header `Authorization: Bearer <token>`.
 | `GET /api/latest` | – | `{ me, mission }`. `mission` is `null` until one is sent. |
 | `POST /api/send` | `{ title, description, scheme: "pink" \| "blue", avatar?: base64 JPEG/PNG }` | `201 { mission }`, or `400` with `details` per field |
 
+Widgets ask `/api/latest` dozens of times a day, but missions change only a few times a day. So `lib/cache.js` keeps each token's user and each group's latest mission in Vercel's Runtime Cache, and sending a mission updates it. The database (whose free plan has a monthly compute allowance and sleeps when idle) is only used to save missions and when an entry is missing. Off Vercel the cache lives in memory. After editing the database by hand, run `vercel cache purge --type data`, or changes can take up to a day to show.
+
 ## Limits
 
-- iOS decides when widgets refresh, usually every 5–15+ minutes, so a new mission isn't instant.
+- iOS decides when widgets refresh. Apple gives a widget that's viewed often about 40–70 refreshes a day, roughly every 15–60 minutes, so a new mission isn't instant. Nothing can push it to the other phone sooner: that needs an Apple developer account.
 - Tapping the widget opens the Scriptable app (widgets can't have text fields).

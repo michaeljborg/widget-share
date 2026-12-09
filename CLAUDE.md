@@ -9,7 +9,8 @@ Two friends (Jordan and Riley) send each other "mission card" messages that show
 ## Status
 
 - Done: API, database schema, setup scripts, widget, send form, browser preview and the no-server phone test script. The UI has been approved and checked on a real iPhone.
-- Next: the backend isn't deployed yet. Jordan will create the Neon database and the Vercel project and follow the README's Setup section: `npm run db:migrate`, `npm run user:create` for each person, import the repo into Vercel with `DATABASE_URL`, then set up the scripts on both iPhones.
+- Deployed: the Vercel project `widget-share` deploys from `main`, the Neon database is migrated, and both users (Jordan, Riley) exist. The local `.env` holds `DATABASE_URL`.
+- Next: set up the scripts on both iPhones (README step 4). Security follow-ups discussed but not done: a Vercel firewall rate-limit rule on `/api/*`, removing `DATABASE_URL` from the Preview environment, resetting the Neon password, and a script to reset a user's token.
 
 ## Decisions (don't undo without asking)
 
@@ -19,6 +20,8 @@ Two friends (Jordan and Riley) send each other "mission card" messages that show
 - **Background picture.** `public/background.jpg` is the only background. Jordan generated it himself, so it can live in the repo. Each phone downloads it once from the server (`/background.jpg`). To replace it, change the picture and bump the `v1` in `BACKGROUND_SAVED` in both scripts.
 - **Pictures.** Pictures are picked inside the send form. Each phone keeps its last 5, and only a changed picture is uploaded. They're saved as 180px PNGs so transparency is kept.
 - **Form.** The send form's preview card must match the widget exactly, including the bar shape.
+- **Caching.** Widget refreshes are answered from Vercel's Runtime Cache (`lib/cache.js`) so the Neon database only wakes when a mission is sent or an entry is missing: Neon's free plan has a monthly compute allowance. A send must update the cached latest mission, and the sender's cached user if their picture changed. Don't add a database query to the `/api/latest` path.
+- **Hosting.** Neon is in Jordan's own Neon account (AWS US East 2, Ohio), not added through Vercel's Marketplace. `vercel.json` pins the API to Cleveland (`cle1`) next to it.
 
 ## Working on the UI
 
