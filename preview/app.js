@@ -345,7 +345,7 @@ async function squarePngBase64(file, size) {
   canvas.width = canvas.height = size;
   canvas
     .getContext("2d")
-    .drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+    .drawImage(bitmap, (bitmap.width - side) / 2, 0, side, side, 0, 0, size, size); // tall pictures from the top
   return canvas.toDataURL("image/png").split(",")[1];
 }
 

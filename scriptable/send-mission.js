@@ -74,7 +74,9 @@ async function askSettings() {
   return { apiBase, token };
 }
 
-// Center-crops to a square and shrinks to AVATAR_SIZE, as base64 PNG.
+// Crops to a square and shrinks to AVATAR_SIZE, as base64 PNG. Wide pictures
+// are cropped from the centre, tall ones from the top: a cut-out of a person is
+// trimmed close to them, so its top is the top of the head.
 // PNG keeps a transparent background (e.g. a cut-out from Photos), which the
 // widget fills with the theme colour.
 function squarePng(img) {
@@ -86,7 +88,7 @@ function squarePng(img) {
   ctx.size = new Size(AVATAR_SIZE, AVATAR_SIZE);
   ctx.respectScreenScale = false;
   ctx.opaque = false;
-  ctx.drawImageInRect(img, new Rect((AVATAR_SIZE - w) / 2, (AVATAR_SIZE - h) / 2, w, h));
+  ctx.drawImageInRect(img, new Rect((AVATAR_SIZE - w) / 2, 0, w, h));
   return Data.fromPNG(ctx.getImage()).toBase64String();
 }
 
