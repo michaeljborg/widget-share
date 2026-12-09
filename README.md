@@ -10,7 +10,7 @@ Friends send each other game-style "mission card" messages, and each mission app
 └──────────────────────────────────────────┘
 ```
 
-- **Widget** (`scriptable/mission-card.js`): runs in the free [Scriptable](https://scriptable.app) app and shows the latest mission. Tap it to send one.
+- **Widget** (`scriptable/mission-card.js`): runs in the free [Scriptable](https://scriptable.app) app and shows the latest mission. Tap it to send one, or tap its ↻ to check for a new one straight away.
 - **Compose** (`scriptable/send-mission.js`): a form inside Scriptable with a picture, title, description and a pink/blue colour scheme, plus a live preview.
 - **API** (`api/`): Vercel serverless functions backed by Neon Postgres.
 
@@ -71,7 +71,7 @@ Names are set here and show in "+♥ <name> will appreciate this". Both people g
 
 The card's background picture (`public/background.jpg`) is downloaded from your server the first time and kept on the phone.
 
-Tapping the widget opens `send-mission`. To change the URL or token later, tap **Connection settings** at the bottom of the form.
+Tapping the widget opens `send-mission`. Tapping the ↻ at its top right reloads the widget in place with the latest mission (needs Scriptable 1.8.1 or later and iOS 17 or later). To change the URL or token later, tap **Connection settings** at the bottom of the form.
 
 If you added the `widget-share-test` script and widget while trying things out, you can delete them now.
 
@@ -127,5 +127,5 @@ Widgets ask `/api/latest` dozens of times a day, but missions change only a few 
 
 ## Limits
 
-- iOS decides when widgets refresh. Apple gives a widget that's viewed often about 40–70 refreshes a day, roughly every 15–60 minutes, so a new mission isn't instant. Nothing can push it to the other phone sooner: that needs an Apple developer account.
+- iOS decides when widgets refresh. Apple gives a widget that's viewed often about 40–70 refreshes a day, roughly every 15–60 minutes, so a new mission isn't instant: tap the widget's ↻ to check sooner. Nothing can push it to the other phone sooner: that needs an Apple developer account.
 - Tapping the widget opens the Scriptable app (widgets can't have text fields).
