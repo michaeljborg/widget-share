@@ -593,8 +593,17 @@ export function createRuntime(opts) {
   }
 
   class WebView {
+    constructor() {
+      this.shouldAllowRequest = null;
+    }
     async loadHTML(html) {
       this._frame = await opts.webView.load(html);
+      // A browser can't hand a link to a made-up scheme (like widgetshare://)
+      // to a callback, so pages call this instead, as iOS would do for them.
+      this._frame.contentWindow.scriptableNavigate = (url) => {
+        if (this.shouldAllowRequest && this.shouldAllowRequest({ url, method: "GET" }) === false) return;
+        this._frame.contentWindow.location.href = url;
+      };
     }
     present() {
       return opts.webView.present();

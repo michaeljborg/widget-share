@@ -11,6 +11,8 @@
 const KEY_API = "widget-share.apiBase";
 const KEY_TOKEN = "widget-share.token";
 const KEY_SCHEME = "widget-share.lastScheme";
+// The form reports taps by opening links like this, which the script catches.
+const ACTION_URL = "widgetshare://action?";
 
 const LIMITS = { title: 20, description: 80 };
 const ACCENTS = { pink: "#F947AE", blue: "#4CB4FF" };
@@ -141,8 +143,12 @@ function shrinkJpeg(img, maxWidth) {
 }
 
 // ---------- Compose ----------
-// Shows the form. The page reports what was tapped: "send", "newPicture"
-// or "settings". Picture choices happen inside the form.
+// Shows the form. A tap on "send", "+" (newPicture) or "Connection settings"
+// opens an ACTION_URL link carrying what was tapped; shouldAllowRequest
+// catches it, so the page never navigates. Picture choices happen inside the
+// form.
+// Don't wait for the page with evaluateJavaScript(..., true) instead: on iOS
+// that blanks the page if it starts before the sheet has finished opening.
 async function compose(me) {
   const scheme = Keychain.contains(KEY_SCHEME) ? Keychain.get(KEY_SCHEME) : "pink";
   let pictures = await loadPictures(me);
@@ -150,48 +156,66 @@ async function compose(me) {
   const background = await loadBackground();
   // Starts on your current picture, or on your initial if you have none yet.
   const picture = me.avatar ? 0 : null;
+
+  let busy = false; // one action at a time; taps meanwhile are ignored
+  let pending = Promise.resolve();
+  wv.shouldAllowRequest = (request) => {
+    const url = String(request.url || "");
+    if (!url.toLowerCase().startsWith(ACTION_URL.split(":")[0] + ":")) return true; // loading the form itself
+    if (!busy) {
+      busy = true;
+      pending = Promise.resolve()
+        .then(() => handle(readAction(url)))
+        .catch((e) => wv.evaluateJavaScript(`showResult(false, ${JSON.stringify(`Something went wrong: ${e.message || e}`)})`))
+        .finally(() => (busy = false));
+    }
+    return false;
+  };
+
   await wv.loadHTML(formHtml({ name: me.name, scheme, pictures, picture, background }));
+  await wv.present(false); // until the sheet is closed
+  await pending; // let a send that's under way finish
 
-  const closed = wv.present(false).then(() => ({ action: "closed" }));
-  while (true) {
-    // Waits until the page calls completion() or the sheet closes.
-    const result = await Promise.race([
-      closed,
-      // Ends in "0": iOS fails if the code's last value is a function.
-      wv.evaluateJavaScript("window.onAction = (data) => completion(data); 0", true),
-    ]);
-    if (!result || result.action === "closed") return;
+  // The JSON after the "?". iOS may hand the link over already decoded.
+  function readAction(url) {
+    const raw = url.slice(url.indexOf("?") + 1);
+    try {
+      return JSON.parse(decodeURIComponent(raw));
+    } catch (e) {
+      return JSON.parse(raw);
+    }
+  }
 
-    if (result.action === "newPicture") {
+  async function handle(action) {
+    if (action.action === "newPicture") {
       let img = null;
       try {
         img = await Photos.fromLibrary();
       } catch (e) {} // picker dismissed
       if (img) pictures = withFirst(pictures, squarePng(img));
       await wv.evaluateJavaScript(`setPictures(${JSON.stringify(pictures)}, ${img ? 0 : "null"})`);
-      continue;
+      return;
     }
 
-    if (result.action === "settings") {
+    if (action.action === "settings") {
       const s = await askSettings();
       if (s) settings = s;
       await wv.evaluateJavaScript("setStatus('', false)");
-      continue;
+      return;
     }
 
     // Send. Only upload the picture if it isn't already the one the server has.
-    const chosen = pictures[result.picture] || null;
+    const chosen = pictures[action.picture] || null;
     const res = await api(settings, "POST", "/api/send", {
-      title: result.title,
-      description: result.description,
-      scheme: result.scheme,
+      title: action.title,
+      description: action.description,
+      scheme: action.scheme,
       avatar: chosen && chosen !== me.avatar ? chosen : undefined,
     });
     if (res.ok) {
-      Keychain.set(KEY_SCHEME, result.scheme);
+      Keychain.set(KEY_SCHEME, action.scheme);
       if (chosen) me.avatar = chosen;
       await wv.evaluateJavaScript(`showResult(true, ${JSON.stringify("Sent! Swipe down to close.")})`);
-      await closed;
       return;
     }
     const details = res.data && res.data.details ? Object.values(res.data.details).join("\n") : "";
@@ -227,7 +251,7 @@ async function showError(message) {
 
 // ---------- Form page ----------
 function formHtml(initial) {
-  const data = JSON.stringify({ ...initial, shade: BACKGROUND_SHADE, accents: ACCENTS, accentsDark: ACCENTS_DARK, limits: LIMITS, tagline: TAGLINE }).replace(
+  const data = JSON.stringify({ ...initial, shade: BACKGROUND_SHADE, accents: ACCENTS, accentsDark: ACCENTS_DARK, limits: LIMITS, tagline: TAGLINE, actionUrl: ACTION_URL }).replace(
     /</g,
     "\\u003c",
   );
@@ -382,12 +406,14 @@ function formHtml(initial) {
     setStatus("", false);
   };
 
-  // Hands a request to the script; window.onAction is set while it listens.
+  // Hands a request to the script by opening an action link, which the script
+  // catches (the page doesn't navigate). The browser preview catches it with
+  // window.scriptableNavigate instead.
   function act(data) {
-    if (!window.onAction || sending) return;
-    const send = window.onAction;
-    window.onAction = null;
-    send(data);
+    if (sending) return;
+    const url = D.actionUrl + encodeURIComponent(JSON.stringify(data));
+    if (window.scriptableNavigate) window.scriptableNavigate(url);
+    else location.href = url;
   }
   document.querySelectorAll(".schemes .dot").forEach((dot) => {
     dot.style.background = D.accents[dot.parentElement.dataset.scheme];
@@ -415,7 +441,7 @@ function formHtml(initial) {
     b.addEventListener("click", () => { scheme = b.dataset.scheme; render(); }));
 
   $("send").addEventListener("click", () => {
-    if (!window.onAction || sending) return;
+    if (sending) return;
     const data = { action: "send", title: $("title").value.trim(), description: $("desc").value.trim(), scheme, picture };
     act(data);
     sending = true;
