@@ -19,7 +19,7 @@ No Apple developer account is needed.
 ## Project layout
 
 ```
-api/          Vercel functions: GET /api/latest, POST /api/send
+api/          Vercel functions: GET /api/latest, GET /api/pictures, POST /api/send
 lib/          Shared server code (database, auth, validation)
 public/       Static files served by Vercel (the card's background picture)
 db/schema.sql Tables: users, friend_groups, group_members, missions
@@ -77,7 +77,7 @@ If you added the `widget-share-test` script and widget while trying things out, 
 
 ## Sending a mission
 
-1. Choose a picture: tap **+** to pick a new one from Photos, or tap one of your last 5 (kept on your phone). Pictures with a transparent background, such as a cut-out from Photos, get the theme colour behind them.
+1. Choose a picture: tap **+** to pick a new one from Photos, or tap one of the last 5 pictures either of you sent (shared between you, with yours first). Pictures with a transparent background, such as a cut-out from Photos, get the theme colour behind them.
 2. Fill in the title (up to 20 characters) and description (up to 80), and choose pink or blue.
 3. Tap **Send**. Both widgets show it at their next refresh.
 
@@ -120,6 +120,7 @@ All requests need the header `Authorization: Bearer <token>`.
 | Route | Body | Returns |
 |---|---|---|
 | `GET /api/latest` | – | `{ me, mission }`. `mission` is `null` until one is sent. |
+| `GET /api/pictures` | – | `{ pictures }`: the last 5 pictures anyone in the group sent, as base64, newest first. |
 | `POST /api/send` | `{ title, description, scheme: "pink" \| "blue", avatar?: base64 JPEG/PNG }` | `201 { mission }`, or `400` with `details` per field |
 
 Widgets ask `/api/latest` dozens of times a day, but missions change only a few times a day. So `lib/cache.js` keeps each token's user and each group's latest mission in Vercel's Runtime Cache, and sending a mission updates it. The database (whose free plan has a monthly compute allowance and sleeps when idle) is only used to save missions and when an entry is missing. Off Vercel the cache lives in memory. After editing the database by hand, run `vercel cache purge --type data`, or changes can take up to a day to show.
