@@ -11,10 +11,16 @@
     "user:create": "node --env-file-if-exists=.env scripts/create-user.js",
     "dev": "node --env-file-if-exists=.env scripts/dev-server.js",
     "test": "node --test \"test/*.test.js\"",
-    "preview": "node preview/server.js"
+    "preview": "node preview/server.js",
+    "demo:record": "node scripts/record-demo.js"
   },
   "dependencies": {
     "@vercel/functions": "^3.12.2",
     "postgres": "^4.2.0"
+  },
+  "devDependencies": {
+    "gifenc": "^1.0.3",
+    "playwright-core": "^1.65.2",
+    "pngjs": "^7.0.0"
   }
 }
