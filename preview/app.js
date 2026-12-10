@@ -27,7 +27,7 @@ const SAMPLE = {
   mode: "mission",
   name: "Jordan",
   title: "Go to Sound Go Round",
-  description: "Remember that cute, weird little thing Riley mentioned and buy it for her",
+  description: "Remember that cute, weird little thing Riley mentioned and get it for them",
   scheme: "pink",
   avatar: null, // base64 JPEG/PNG
   pictures: [], // the group's shared recent pictures, newest first

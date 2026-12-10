@@ -22,7 +22,7 @@ const START = {
   mission: {
     id: 1,
     title: "Pick up dinner",
-    description: "Pick up Jordan's steak dinner from The Keg. He is very hungry.",
+    description: "Pick up Jordan's steak dinner on the way. Extra fries, please.",
     scheme: "blue",
     sender: { id: 1, name: "Jordan", avatar: null },
   },

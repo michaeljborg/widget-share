@@ -5,7 +5,7 @@ Friends send each other game-style "mission card" messages, and each mission app
 ```
 ┌──────────────────────────────────────────┐
 │ [pic]  PICK UP DINNER                    │
-│ +♥ Jordan will appreciate this          │
+│ +♥ Jordan will appreciate this           │
 │ Tacos on the way home. Extra salsa.      │
 └──────────────────────────────────────────┘
 ```
