@@ -2,13 +2,9 @@
 
 Friends send each other game-style "mission card" messages, and each mission appears on both people's iPhone home-screen widgets.
 
-```
-┌──────────────────────────────────────────┐
-│ [pic]  PICK UP DINNER                    │
-│ +♥ Jordan will appreciate this           │
-│ Tacos on the way home. Extra salsa.      │
-└──────────────────────────────────────────┘
-```
+![Two iPhones side by side: Jordan sends a mission from the form, both home-screen widgets update on their own, then Riley replies](docs/demo.gif)
+
+<sub>Recorded from the [two-phone demo](#two-phone-demo), which runs the real widget and form scripts in a browser with mock data.</sub>
 
 - **Widget** (`scriptable/mission-card.js`): runs in the free [Scriptable](https://scriptable.app) app and shows the latest mission. Tap it to send one, or tap its ↻ to check for a new one straight away.
 - **Compose** (`scriptable/send-mission.js`): a form inside Scriptable with a picture, title, description and a pink/blue colour scheme, plus a live preview.
@@ -22,6 +18,8 @@ No Apple developer account is needed.
 api/          Vercel functions: GET /api/latest, GET /api/pictures, POST /api/send
 lib/          Shared server code (database, auth, validation)
 public/       Static files served by Vercel (the card's background picture)
+preview/      Browser preview and two-phone demo (no phone or server needed)
+docs/         The README's demo GIF
 db/schema.sql Tables: users, friend_groups, group_members, missions, pictures
 scripts/      Setup commands and a local dev server
 scriptable/   mission-card.js and send-mission.js (go on each iPhone),
@@ -134,6 +132,22 @@ This page runs the real `scriptable/mission-card.js` and `scriptable/send-missio
 The sidebar has controls for the sender, title, description, colour scheme and picture, and for states such as "no missions yet" or "offline". Sending from the form updates the widgets. The preview doesn't need the API or a database.
 
 The layout is close to iOS but not identical, so check final tweaks on a real phone.
+
+### Two-phone demo
+
+```sh
+npm run preview   # open http://localhost:4321/demo
+```
+
+Two iPhones side by side, Jordan's and Riley's, each running the real scripts against one shared pretend server with mock missions and pictures. Tap a card to open the send form, tap **+** to pick from a mock camera roll, and send. The sender's card updates, and the other phone's ↻ pulses: tap it to check straight away, or wait a few seconds and the pretend iOS refreshes it on its own, with the clocks jumping 15 minutes to show the wait a real phone has. **Reset** goes back to the starting mission.
+
+Open http://localhost:4321/demo?autoplay for a scripted walkthrough, the one in the GIF above. To record it again (needs Google Chrome):
+
+```sh
+npm run demo:record   # writes docs/demo.gif; options: -- --width 800 --fps 12
+```
+
+The pictures are emoji drawn in the browser, so the demo has no real photos.
 
 ## Testing on a phone without a server
 

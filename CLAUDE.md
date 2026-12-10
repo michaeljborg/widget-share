@@ -28,6 +28,7 @@ Two friends send each other "mission card" messages that show on both iPhones' h
 ## Working on the UI
 
 - Use the browser preview: `npm run preview`, then open http://localhost:4321. It reloads as you save.
+- The two-phone demo (`/demo`, `preview/demo.js`) uses mock data only. After a visible UI change, re-record the README GIF with `npm run demo:record`.
 - To test on a phone without a server, use `scriptable/widget-share-test.js`. It runs the scripts from GitHub `main`, so push first.
 - Pitfalls:
   - Scriptable runs the script top to bottom, so constants must be defined above the main code that uses them. Otherwise you get "Cannot access X before initialization".
