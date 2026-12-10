@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>widget-share · two-phone demo</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: #070a18; color: #e8eaf6; font: 14px -apple-system, system-ui, sans-serif; overflow: clip; }
+
+  /* Everything is laid out at iPhone point size and scaled to fit the window. */
+  #stage { position: absolute; left: 50%; top: 50%; width: 940px; padding: 26px 30px 30px; }
+  .caption { height: 64px; text-align: center; }
+  .caption .brand { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #7d84b8; }
+  .caption .step { margin-top: 6px; font-size: 22px; font-weight: 600; color: #fff; transition: opacity .25s; }
+  .caption .step.fade { opacity: 0; }
+  .phones { display: flex; gap: 46px; justify-content: center; }
+  .owner { text-align: center; margin-top: 12px; font-size: 15px; color: #9aa0d0; font-weight: 500; }
+
+  /* ---------- Phone ---------- */
+  .phone { width: 417px; height: 876px; border-radius: 64px; padding: 12px; background: #1b1c22;
+           box-shadow: 0 0 0 2px #3a3b44, 0 30px 80px rgba(0,0,0,.55); position: relative; }
+  /* Plain linear wallpapers: they survive the GIF's 256 colours without banding. */
+  .screen { width: 393px; height: 852px; border-radius: 52px; overflow: clip; position: relative;
+            background: linear-gradient(165deg, #4a5bd0 0%, #2a2f86 55%, #1b1d55 100%); }
+  .phone.riley .screen { background: linear-gradient(165deg, #c2578f 0%, #6e2f7e 55%, #3a1b56 100%); }
+  .island { position: absolute; top: 11px; left: 50%; width: 124px; height: 36px; margin-left: -62px;
+            background: #000; border-radius: 20px; z-index: 5; }
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; align-items: center;
+            justify-content: space-between; padding: 4px 34px 0 44px; font: 600 17px -apple-system, system-ui, sans-serif;
+            color: #fff; z-index: 4; }
+  .status .icons { display: flex; gap: 6px; align-items: center; }
+  .status .bars { display: flex; gap: 2px; align-items: flex-end; height: 12px; }
+  .status .bars i { width: 3px; background: #fff; border-radius: 1px; }
+  .status .battery { width: 25px; height: 12px; border: 1.5px solid rgba(255,255,255,.55); border-radius: 4px; padding: 1.5px; }
+  .status .battery i { display: block; height: 100%; width: 80%; background: #fff; border-radius: 1.5px; }
+
+  .home { position: absolute; top: 72px; left: 27px; right: 27px; }
+  .slot { position: relative; height: 158px; }
+  .slot .sc-widget { border-radius: 22px; box-shadow: 0 6px 24px rgba(0,0,0,.3); cursor: pointer; }
+  .slot .error { width: 338px; height: 158px; border-radius: 22px; background: #3a1020; color: #ffb3c1; padding: 12px;
+                 font: 11px ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow: auto; }
+  .widget-name { text-align: center; font-size: 12px; color: rgba(255,255,255,.9); margin-top: 6px;
+                 text-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  [data-widget-action] > * { transition: transform .6s ease; }
+  [data-widget-action].spin > * { transform: rotate(360deg); }
+  .sc-widget.flash { animation: flash .7s ease; }
+  @keyframes flash { 0% { filter: brightness(1.6); } 100% { filter: none; } }
+
+  .apps { display: grid; grid-template-columns: repeat(4, 64px); justify-content: space-between; row-gap: 26px; margin-top: 30px; }
+  .app { text-align: center; font-size: 12px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  .app i { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 15px; margin-bottom: 5px;
+           font-style: normal; font-size: 30px; color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  .dock { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 94px; border-radius: 38px;
+          background: rgba(255,255,255,.22); backdrop-filter: blur(20px); display: flex; justify-content: space-around;
+          align-items: center; padding: 0 12px; }
+  .dock .app i { margin: 0; }
+  .homebar { position: absolute; bottom: 8px; left: 50%; width: 140px; margin-left: -70px; height: 5px; border-radius: 3px;
+             background: rgba(255,255,255,.8); z-index: 7; }
+
+  /* ---------- Send form sheet ---------- */
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.45); opacity: 0; pointer-events: none;
+         transition: opacity .35s; z-index: 5; }
+  .sheet { position: absolute; left: 0; right: 0; top: 58px; bottom: 0; border-radius: 14px 14px 0 0; overflow: clip;
+           background: #000B1C; transform: translateY(105%); transition: transform .42s cubic-bezier(.2,.8,.2,1); z-index: 6; }
+  .phone.open .sheet { transform: none; }
+  .phone.open .dim { opacity: 1; pointer-events: auto; }
+  .sheet .grabber { position: absolute; top: 0; left: 0; right: 0; height: 22px; z-index: 1; cursor: grab; }
+  .sheet .grabber::after { content: ""; position: absolute; top: 6px; left: 50%; width: 38px; margin-left: -19px; height: 5px;
+                           border-radius: 3px; background: rgba(255,255,255,.3); }
+  .sheet iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+  /* ---------- Camera roll (stands in for the Photos picker) ---------- */
+  .roll { position: absolute; left: 0; right: 0; bottom: 0; height: 330px; background: #1c1c1e; border-radius: 14px 14px 0 0;
+          transform: translateY(105%); transition: transform .35s cubic-bezier(.2,.8,.2,1); z-index: 8; padding: 14px 16px; }
+  .roll.open { transform: none; }
+  .roll .bar { display: flex; justify-content: space-between; align-items: center; color: #fff; font-weight: 600; font-size: 17px;
+               margin-bottom: 14px; }
+  .roll .bar button { background: none; border: 0; color: #0a84ff; font: inherit; font-weight: 400; cursor: pointer; }
+  .roll .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+  .roll .grid img { width: 100%; aspect-ratio: 1; object-fit: cover; cursor: pointer; display: block; }
+
+  /* ---------- Fake finger for the autoplay ---------- */
+  #finger { position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+            background: rgba(255,255,255,.55); border: 2px solid rgba(255,255,255,.9); box-shadow: 0 2px 10px rgba(0,0,0,.35);
+            pointer-events: none; z-index: 100; opacity: 0; transition: opacity .2s, transform .12s; }
+  #finger.on { opacity: 1; }
+  #finger.press { transform: scale(.72); background: rgba(255,255,255,.8); }
+
+  /* Shown when the pretend iOS refreshes a widget on its own. */
+  .pill { position: absolute; top: 232px; left: 50%; transform: translate(-50%, -6px); z-index: 4; white-space: nowrap;
+          padding: 5px 13px; border-radius: 14px; background: rgba(12,14,30,.9); color: #fff; font-size: 13px; font-weight: 600;
+          opacity: 0; transition: opacity .3s, transform .3s; }
+  .pill.show { opacity: 1; transform: translate(-50%, 0); }
+  .widget-name { transition: opacity .3s; }
+  .screen.refreshed .widget-name { opacity: 0; }
+  .hint { margin-top: 18px; text-align: center; font-size: 14px; color: #5c6290; }
+  .hint a { color: #8a90c0; }
+  body.autoplay .hint { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="caption">
+    <div class="brand">widget-share</div>
+    <div class="step" id="step">Tap a card to send a mission</div>
+  </div>
+  <div class="phones" id="phones"></div>
+  <div class="hint">Tap a card to send a mission. The other card updates by itself a few seconds later (iOS refreshes widgets every 15–60 minutes), or tap its ↻ · <a href="?autoplay">Play the demo</a> · <a href="#" id="reset">Reset</a></div>
+</div>
+<div id="finger"></div>
+
+<template id="phoneTemplate">
+  <div>
+    <div class="phone">
+      <div class="screen">
+        <div class="island"></div>
+        <div class="status"><span class="time">9:41</span><span class="icons"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i></span><span class="battery"><i></i></span></span></div>
+        <div class="pill">Widget refreshed by iOS</div>
+        <div class="home">
+          <div class="slot"></div>
+          <div class="widget-name">Scriptable</div>
+          <div class="apps"></div>
+        </div>
+        <div class="dock"></div>
+        <div class="dim"></div>
+        <div class="sheet"><div class="grabber" title="Swipe down to close"></div><iframe title="send-mission form"></iframe></div>
+        <div class="roll"><div class="bar"><button class="cancel">Cancel</button><span>Recents</span><span style="width:52px"></span></div><div class="grid"></div></div>
+        <div class="homebar"></div>
+      </div>
+    </div>
+    <div class="owner"></div>
+  </div>
+</template>
+
+<script type="module" src="/preview/demo.js"></script>
+</body>
+</html>

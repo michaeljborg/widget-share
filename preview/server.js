@@ -22,7 +22,8 @@ createServer(async (req, res) => {
     return;
   }
   // URL paths always use "/", so normalize them the POSIX way on every OS.
-  const path = url.pathname === "/" ? "preview/index.html" : posix.normalize(url.pathname).replace(/^\/+/, "");
+  const pages = { "/": "preview/index.html", "/demo": "preview/demo.html" };
+  const path = pages[url.pathname] ?? posix.normalize(url.pathname).replace(/^\/+/, "");
   if (!served.some((dir) => path.startsWith(dir + "/"))) {
     res.writeHead(404).end("Not found");
     return;
