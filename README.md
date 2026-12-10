@@ -1,6 +1,6 @@
 # widget-share
 
-Friends send each other game-style "mission card" messages, and each mission appears on both people's iPhone home-screen widgets.
+Friends send each other GTA VI stylenmessages, and each mission appears on both people's iPhone home-screen widgets.
 
 ![Two iPhones side by side: Jordan sends a mission from the form, both home-screen widgets update on their own, then Riley replies](docs/demo.gif)
 
