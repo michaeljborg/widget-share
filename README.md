@@ -2,9 +2,11 @@
 
 Friends send each other GTA VI stylenmessages, and each mission appears on both people's iPhone home-screen widgets.
 
-![Two iPhones side by side: Jordan sends a mission from the form, both home-screen widgets update on their own, then Riley replies](docs/demo.gif)
-
-<sub>Recorded from the [two-phone demo](#two-phone-demo), which runs the real widget and form scripts in a browser with mock data.</sub>
+<p align="center">
+  <img src="docs/demo.gif" width="600" alt="Two iPhones side by side: Jordan sends a mission from the form, both home-screen widgets update on their own, then Riley replies">
+  <br>
+  <sub>Recorded from the <a href="#two-phone-demo">two-phone demo</a>, which runs the real widget and form scripts in a browser with mock data.</sub>
+</p>
 
 - **Widget** (`scriptable/mission-card.js`): runs in the free [Scriptable](https://scriptable.app) app and shows the latest mission. Tap it to send one, or tap its ↻ to check for a new one straight away.
 - **Compose** (`scriptable/send-mission.js`): a form inside Scriptable with a picture, title, description and a pink/blue colour scheme, plus a live preview.
